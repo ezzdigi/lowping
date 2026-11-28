@@ -142,10 +142,10 @@ export interface Game {
 }
 
 export const GAMES: Game[] = [
-  { id: "pubg", name: "PUBG", icon: "🎯", color: "#ffb020" },
-  { id: "cod", name: "Call of Duty", icon: "💥", color: "#39ff88" },
-  { id: "valorant", name: "Valorant", icon: "🔺", color: "#ff3b6b" },
-  { id: "fortnite", name: "Fortnite", icon: "🏗️", color: "#8b5cff" },
-  { id: "freefire", name: "Free Fire", icon: "🔥", color: "#ff7a1a" },
-  { id: "cs2", name: "CS2", icon: "🔫", color: "#00fff0" },
+  { id: "pubg", name: "PUBG", icon: "/game-icons/PUBG.jpg", color: "#ffb020" },
+  { id: "cod", name: "Call of Duty", icon: "/game-icons/CODM.jpg", color: "#39ff88" },
+  { id: "dota2", name: "Dota 2", icon: "/game-icons/dota2.jpg", color: "#ff3b6b" },
+  { id: "fortnite", name: "Fortnite", icon: "/game-icons/fortnite.jpg", color: "#8b5cff" },
+  { id: "freefire", name: "Free Fire", icon: "/game-icons/freefire.jpg", color: "#ff7a1a" },
+  { id: "cs2", name: "CS2", icon: "/game-icons/cs2.jpg", color: "#00fff0" },
 ];
