@@ -6,7 +6,7 @@ import StatTile from "./components/StatTile";
 import TestPanel from "./components/TestPanel";
 import RemoteConfigPanel from "./components/RemoteConfigPanel";
 import InstalledGamePicker from "./components/InstalledGamePicker";
-import { GAMES, REGIONS, quickPing, type Region } from "./lib/network";
+import { GAMES, REGIONS, type Region } from "./lib/network";
 
 const STEPS = [
   "بررسی وضعیت شبکه",
