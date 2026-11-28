@@ -1,0 +1,1 @@
+Put subscription URLs or individual URI profiles in text files here. Inventory recognizes `vless://`, `vmess://`, `trojan://`, `ss://`, and `ssr://`. One profile per line. Configs are copied to the public build folder; do not store private subscription tokens in a public repo.

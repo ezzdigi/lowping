@@ -1,0 +1,1 @@
+Place standard WireGuard tunnel configuration files (`*.conf`) in this directory. Nested folders are supported. Keep private keys out of public repositories. Inventory validation does not test connectivity.
