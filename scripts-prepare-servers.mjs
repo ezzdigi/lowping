@@ -14,15 +14,15 @@ await mkdir(output, { recursive: true });
 function validateWireGuard(text) {
   const required = ['PrivateKey', 'Address'];
   const peerRequired = ['PublicKey', 'Endpoint', 'AllowedIPs'];
-  const missing = required.filter(key => !new RegExp('^\\s*' + key + '\\s*=', 'mi').test(text));
-  const peer = text.split(/\\[Peer\\]/i).slice(1).join('\\n');
+  const missing = required.filter(key => !new RegExp('^\s*' + key + '\s*=', 'mi').test(text));
+  const peer = text.split(/\[Peer\]/i).slice(1).join('\n');
   if (!peer) missing.push('Peer section');
-  else peerRequired.forEach(key => { if (!new RegExp('^\\s*' + key + '\\s*=', 'mi').test(peer)) missing.push('Peer.' + key); });
+  else peerRequired.forEach(key => { if (!new RegExp('^\s*' + key + '\s*=', 'mi').test(peer)) missing.push('Peer.' + key); });
   return missing;
 }
 function inspectV2ray(text) {
-  const lines = text.split(/\\r?\\n/).map(x => x.trim()).filter(Boolean);
-  const uris = lines.filter(x => /^(vless|vmess|trojan|ss|ssr):\\/\\//i.test(x));
+  const lines = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const uris = lines.filter(x => /^(vless|vmess|trojan|ss|ssr):\/\//i.test(x));
   const protocols = [...new Set(uris.map(x => x.split(':')[0].toLowerCase()))];
   let malformedVmess = 0;
   for (const uri of uris.filter(x => /^vmess:\/\//i.test(x))) {
@@ -49,7 +49,7 @@ async function walk(dir, base) {
     await copyFile(full, dest);
     const data = await readFile(full, 'utf8');
     const folder = rel.split('/')[0];
-    const entry = { type: types[folder] ?? 'unknown', path: rel, name: item.name, size: Buffer.byteLength(data), lines: data.split(/\\r?\\n/).length };
+    const entry = { type: types[folder] ?? 'unknown', path: rel, name: item.name, size: Buffer.byteLength(data), lines: data.split(/\r?\n/).length };
     if (folder === 'wireguard' && path.extname(item.name).toLowerCase() === '.conf') {
       entry.validation = validateWireGuard(data);
       entry.valid = entry.validation.length === 0;
@@ -61,6 +61,6 @@ async function walk(dir, base) {
 }
 for (const folder of Object.keys(types)) await walk(path.join(source, folder), source);
 const manifest = { version: 2, generatedAt: new Date().toISOString(), totals: { files: entries.length, wireguard: entries.filter(x => x.type === 'wireguard').length, v2ray: entries.filter(x => x.type === 'v2ray').length, v2rayProfiles: entries.filter(x => x.type === 'v2ray').reduce((n, x) => n + (x.profileCount ?? 0), 0), invalidWireGuard: entries.filter(x => x.type === 'wireguard' && x.valid === false).length }, files: entries, warnings };
-await writeFile(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\\n');
+await writeFile(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 console.log('Prepared ' + entries.length + ' local server file(s). WG: ' + manifest.totals.wireguard + ', V2Ray files: ' + manifest.totals.v2ray + ', URI profiles: ' + manifest.totals.v2rayProfiles);
 if (warnings.length) console.warn('WireGuard validation warnings: ' + warnings.length);
