@@ -26,7 +26,7 @@ public class InstalledGamesPlugin extends Plugin {
                 if ((app.flags & ApplicationInfo.FLAG_IS_GAME) != 0) games.put(app.packageName, app);
             }
             Intent gameIntent = new Intent(Intent.ACTION_MAIN);
-            gameIntent.addCategory(Intent.CATEGORY_GAME);
+            gameIntent.addCategory("android.intent.category.GAME");
             for (ResolveInfo ri : pm.queryIntentActivities(gameIntent, 0)) {
                 if (ri.activityInfo != null && ri.activityInfo.applicationInfo != null) {
                     ApplicationInfo app = ri.activityInfo.applicationInfo;
