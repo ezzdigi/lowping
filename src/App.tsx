@@ -260,7 +260,7 @@ export default function App() {
                       boxShadow: active ? `0 0 18px ${g.color}44, inset 0 0 12px ${g.color}22` : "none",
                     }}
                   >
-                    <span className="text-xl">{g.icon}</span>
+                    <img src={g.icon} alt={g.name} className="h-8 w-8 rounded-md object-cover shadow-sm" loading="lazy" />
                     <span className="text-[10px] font-bold" style={{ color: active ? g.color : "#a5a8d0" }} dir="ltr">
                       {g.name}
                     </span>
