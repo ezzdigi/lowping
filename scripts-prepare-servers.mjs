@@ -14,10 +14,10 @@ await mkdir(output, { recursive: true });
 function validateWireGuard(text) {
   const required = ['PrivateKey', 'Address'];
   const peerRequired = ['PublicKey', 'Endpoint', 'AllowedIPs'];
-  const missing = required.filter(key => !new RegExp('^\s*' + key + '\s*=', 'mi').test(text));
+  const missing = required.filter(key => !new RegExp('^\\s*' + key + '\\s*=', 'mi').test(text));
   const peer = text.split(/\[Peer\]/i).slice(1).join('\n');
   if (!peer) missing.push('Peer section');
-  else peerRequired.forEach(key => { if (!new RegExp('^\s*' + key + '\s*=', 'mi').test(peer)) missing.push('Peer.' + key); });
+  else peerRequired.forEach(key => { if (!new RegExp('^\\s*' + key + '\\s*=', 'mi').test(peer)) missing.push('Peer.' + key); });
   return missing;
 }
 function inspectV2ray(text) {
