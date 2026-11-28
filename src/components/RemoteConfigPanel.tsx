@@ -46,6 +46,10 @@ export default function RemoteConfigPanel({ onConnect }: { onConnect?: () => voi
   const [dnsStatus, setDnsStatus] = useState<LoadState>("loading");
   const [serverStatus, setServerStatus] = useState<LoadState>("loading");\n  const [feedStatus, setFeedStatus] = useState<LoadState>("loading");\n  const [configCount, setConfigCount] = useState<number | null>(null);
 
+  const selectedDns = providers.find((p) => p.id === dnsSelected);
+  const selectedServer = servers.find((s) => s.id === serverSelected);
+  const activeStatus = tab === "dns" ? dnsStatus : serverStatus;
+
   async function loadConfigs() {
     setDnsStatus("loading");
     setServerStatus("loading");
