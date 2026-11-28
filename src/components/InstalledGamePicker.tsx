@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { registerPlugin } from "@capacitor/core";
 
 type NativeGame = { packageName: string; name: string };
-type GameScanPlugin = { listGames(): Promise<NativeGame[]> };
+type GameScanPlugin = { listGames(): Promise<{ games: NativeGame[] }> };
 const InstalledGames = registerPlugin<GameScanPlugin>("InstalledGames");
 
 export default function InstalledGamePicker() {
