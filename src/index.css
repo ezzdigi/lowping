@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+  --font-game: "Orbitron", "Vazirmatn", sans-serif;
+}
+
+html,
+body {
+  background: #05030f;
+  color: #e6e8ff;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-game {
+  font-family: var(--font-game);
+}
+
+/* cyber grid background */
+.cyber-grid {
+  background-image:
+    linear-gradient(rgba(0, 255, 240, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 240, 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+
+.perspective-grid {
+  background-image:
+    linear-gradient(rgba(255, 0, 200, 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 0, 200, 0.35) 1px, transparent 1px);
+  background-size: 60px 60px;
+  transform: perspective(400px) rotateX(65deg);
+  transform-origin: bottom;
+  animation: grid-move 2.5s linear infinite;
+  mask-image: linear-gradient(to top, black 10%, transparent 90%);
+}
+
+@keyframes grid-move {
+  from { background-position: 0 0; }
+  to { background-position: 0 60px; }
+}
+
+.scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* clipped gaming panel */
+.panel {
+  position: relative;
+  background: linear-gradient(145deg, rgba(20, 16, 48, 0.85), rgba(8, 6, 24, 0.9));
+  border: 1px solid rgba(120, 100, 255, 0.25);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  backdrop-filter: blur(10px);
+}
+
+.panel-corner::before,
+.panel-corner::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: #00fff0;
+  pointer-events: none;
+}
+.panel-corner::before {
+  top: 0;
+  right: 0;
+  border-top: 2px solid;
+  border-right: 2px solid;
+}
+.panel-corner::after {
+  bottom: 0;
+  left: 0;
+  border-bottom: 2px solid;
+  border-left: 2px solid;
+}
+
+.btn-clip {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+.neon-text-cyan {
+  color: #00fff0;
+  text-shadow: 0 0 6px rgba(0, 255, 240, 0.8), 0 0 20px rgba(0, 255, 240, 0.4);
+}
+.neon-text-pink {
+  color: #ff2bd6;
+  text-shadow: 0 0 6px rgba(255, 43, 214, 0.8), 0 0 20px rgba(255, 43, 214, 0.4);
+}
+.neon-text-green {
+  color: #39ff88;
+  text-shadow: 0 0 6px rgba(57, 255, 136, 0.8), 0 0 20px rgba(57, 255, 136, 0.4);
+}
+
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@keyframes spin-rev { to { transform: rotate(-360deg); } }
+.animate-spin-slow { animation: spin-slow 12s linear infinite; }
+.animate-spin-mid { animation: spin-slow 3s linear infinite; }
+.animate-spin-rev { animation: spin-rev 18s linear infinite; }
+.animate-spin-rev-fast { animation: spin-rev 2s linear infinite; }
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.85); opacity: 0.8; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+.pulse-ring { animation: pulse-ring 2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
+
+@keyframes glitch {
+  0%, 92%, 100% { transform: translate(0); text-shadow: 0 0 8px #00fff0; }
+  93% { transform: translate(-2px, 1px); text-shadow: 2px 0 #ff2bd6, -2px 0 #00fff0; }
+  95% { transform: translate(2px, -1px); text-shadow: -2px 0 #ff2bd6, 2px 0 #00fff0; }
+  97% { transform: translate(-1px, 0); text-shadow: 1px 0 #ff2bd6, -1px 0 #00fff0; }
+}
+.glitch { animation: glitch 4s infinite; }
+
+@keyframes float-up {
+  0% { transform: translateY(0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(-110vh); opacity: 0; }
+}
+.particle { animation: float-up linear infinite; }
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in-up { animation: fade-in-up 0.5s ease-out both; }
+
+@keyframes bar-shine {
+  from { transform: translateX(100%); }
+  to { transform: translateX(-100%); }
+}
+.bar-shine { animation: bar-shine 1.4s linear infinite; }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb { background: #3b2d7a; border-radius: 3px; }
