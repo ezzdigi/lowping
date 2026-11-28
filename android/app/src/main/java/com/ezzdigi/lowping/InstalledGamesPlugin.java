@@ -26,7 +26,9 @@ public class InstalledGamesPlugin extends Plugin {
                 item.put("name", pm.getApplicationLabel(app).toString());
                 result.put(item);
             }
-            JSObject payload = new JSObject();\n            payload.put("games", result);\n            call.resolve(payload);
+            JSObject payload = new JSObject();
+            payload.put("games", result);
+            call.resolve(payload);
         } catch (Exception e) {
             call.reject("Unable to scan installed games", e);
         }
