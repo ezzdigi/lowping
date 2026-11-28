@@ -4,6 +4,7 @@ import PowerButton, { type ConnState } from "./components/PowerButton";
 import PingGraph from "./components/PingGraph";
 import StatTile from "./components/StatTile";
 import TestPanel from "./components/TestPanel";
+import RemoteConfigPanel from "./components/RemoteConfigPanel";
 import { GAMES, REGIONS, quickPing, type Region } from "./lib/network";
 
 const STEPS = [
@@ -300,6 +301,10 @@ export default function App() {
         {/* TEST */}
         <TestPanel />
       </main>
+
+      <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
+        <RemoteConfigPanel />
+      </div>
 
       <footer className="pb-6 text-center text-[11px] text-indigo-200/30">
         <span className="font-game tracking-widest" dir="ltr">NEONLINK · LOW PING · NO LAG</span>
