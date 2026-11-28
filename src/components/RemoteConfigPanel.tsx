@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 type DNSProvider = { id: string; name: string; description?: string; primary?: string; secondary?: string; encrypted?: { doh?: string; dot?: string } };
 type DNSManifest = { providers?: DNSProvider[]; defaultProvider?: string };
-type Server = { id?: string; name?: string; region?: string; enabled?: boolean; description?: string; flag?: string; };
+type Server = { id?: string; name?: string; region?: string; enabled?: boolean; description?: string; flag?: string; sourceUrl?: string; };
 type ServerManifest = { servers?: Server[] };
 
 const DNS_URLS = [
@@ -44,7 +44,7 @@ export default function RemoteConfigPanel({ onConnect }: { onConnect?: () => voi
   const [dnsSelected, setDnsSelected] = useState("");
   const [serverSelected, setServerSelected] = useState("");
   const [dnsStatus, setDnsStatus] = useState<LoadState>("loading");
-  const [serverStatus, setServerStatus] = useState<LoadState>("loading");
+  const [serverStatus, setServerStatus] = useState<LoadState>("loading");\n  const [feedStatus, setFeedStatus] = useState<LoadState>("loading");\n  const [configCount, setConfigCount] = useState<number | null>(null);
 
   async function loadConfigs() {
     setDnsStatus("loading");
@@ -77,7 +77,7 @@ export default function RemoteConfigPanel({ onConnect }: { onConnect?: () => voi
     }
   }
 
-  useEffect(() => { void loadConfigs(); }, []);
+  useEffect(() => { void loadConfigs(); }, []);\n\n  useEffect(() => {\n    if (!selectedServer?.sourceUrl) { setConfigCount(null); setFeedStatus("error"); return; }\n    let cancelled = false;\n    setFeedStatus("loading");\n    setConfigCount(null);\n    (async () => {\n      try {\n        const controller = new AbortController();\n        const timeout = window.setTimeout(() => controller.abort(), 15000);\n        try {\n          const response = await fetch(selectedServer.sourceUrl!, { cache: "no-store", signal: controller.signal });\n          if (!response.ok) throw new Error(`HTTP ${response.status}`);\n          let text = await response.text();\n          if (!text.includes("://") && text.trim()) { try { text = atob(text.trim()); } catch { /* keep raw for validation */ } }\n          const count = text.split(/\\r?\\n/).filter(line => /^(vless|vmess|trojan|ss|ssr):\\/\\//i.test(line.trim())).length;\n          if (!count) throw new Error("No supported configs found");\n          if (!cancelled) { setConfigCount(count); setFeedStatus("ok"); }\n        } finally { window.clearTimeout(timeout); }\n      } catch { if (!cancelled) { setConfigCount(null); setFeedStatus("error"); } }\n    })();\n    return () => { cancelled = true; };\n  }, [selectedServer]);
 
   const selectedDns = providers.find((p) => p.id === dnsSelected);
   const selectedServer = servers.find((s) => s.id === serverSelected);
@@ -122,7 +122,7 @@ export default function RemoteConfigPanel({ onConnect }: { onConnect?: () => voi
               <span className="flex h-5 w-5 items-center justify-center rounded-full border text-xs" style={{ borderColor: active ? "#ff2bd6" : "#636684", color: active ? "#ff2bd6" : "transparent" }}>✓</span>
             </button>;
           })}</div> : <p className="rounded border border-white/10 bg-black/20 p-3 text-xs text-indigo-200/50">فایل سرورها دریافت شد؛ اما هنوز سرور فعالی در configs/servers.json تعریف نشده است.</p>}
-          {selectedServer && <button onClick={onConnect} disabled={!onConnect} className="btn-clip mt-4 w-full border border-fuchsia-400/40 bg-fuchsia-400/10 px-4 py-3 text-sm font-black text-fuchsia-300 disabled:opacity-40">اتصال به سرور انتخاب‌شده</button>}
+          {selectedServer && <div className="mt-3 rounded border border-fuchsia-400/20 bg-black/20 p-3 text-xs text-indigo-100"><p>{feedStatus === "loading" ? "در حال بررسی اشتراک کانفیگ‌ها…" : feedStatus === "ok" ? `اشتراک دریافت شد · ${configCount} کانفیگ قابل‌شناسایی` : "دریافت یا بررسی اشتراک ناموفق بود؛ لینک منبع را دوباره بررسی کن."}</p>{selectedServer.sourceUrl && <a className="mt-2 block break-all text-[10px] text-cyan-300 underline" href={selectedServer.sourceUrl} target="_blank" rel="noreferrer">مشاهده منبع اشتراک</a>}</div>}\n          {selectedServer && <button onClick={onConnect} disabled={!onConnect} className="btn-clip mt-4 w-full border border-fuchsia-400/40 bg-fuchsia-400/10 px-4 py-3 text-sm font-black text-fuchsia-300 disabled:opacity-40">اتصال به سرور انتخاب‌شده</button>}
           <p className="mt-2 text-[10px] text-indigo-200/40">تا زمان اضافه‌شدن کانفیگ سرور و هسته VPN، این انتخاب اتصال واقعی برقرار نمی‌کند.</p>
         </div>
       )}
