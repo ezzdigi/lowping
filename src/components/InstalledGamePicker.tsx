@@ -10,22 +10,23 @@ export default function InstalledGamePicker() {
   const [selected, setSelected] = useState<string[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "unsupported" | "error">("loading");
 
-  useEffect(() => {
-    let cancelled = false;
-    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") {
-      setState("unsupported");
-      return;
+  async function scanGames() {
+    setState("loading");
+    try {
+      if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") {
+        setState("unsupported");
+        return;
+      }
+      const response = await InstalledGames.listGames();
+      const list = Array.isArray(response?.games) ? response.games : [];
+      setGames(list.filter((g) => g?.packageName && g?.name).sort((a, b) => a.name.localeCompare(b.name)));
+      setState("ready");
+    } catch {
+      setState("error");
     }
-    InstalledGames.listGames()
-      .then((response) => {
-        if (cancelled) return;
-        const list = Array.isArray(response?.games) ? response.games : [];
-        setGames(list.filter((g) => g?.packageName && g?.name).sort((a, b) => a.name.localeCompare(b.name)));
-        setState("ready");
-      })
-      .catch(() => { if (!cancelled) setState("error"); });
-    return () => { cancelled = true; };
-  }, []);
+  }
+
+  useEffect(() => { void scanGames(); }, []);
 
   return (
     <section className="panel panel-corner mt-5 w-full p-4 sm:p-5">
@@ -38,7 +39,7 @@ export default function InstalledGamePicker() {
       </div>
       {state === "loading" && <p className="mt-3 text-xs text-indigo-200/60">در حال اسکن بازی‌ها…</p>}
       {state === "unsupported" && <p className="mt-3 text-xs text-amber-200/70">اسکن بازی‌ها در نسخه Android در دسترس است.</p>}
-      {state === "error" && <p className="mt-3 text-xs text-rose-300">اسکن بازی‌ها خطا داد. برنامه را ببند و باز کن؛ اگر ادامه داشت، نسخه Android را دوباره نصب کن.</p>}
+      {state === "error" && <div className="mt-3"><p className="text-xs text-rose-300">اسکن بازی‌ها خطا داد.</p><button onClick={() => void scanGames()} className="mt-2 border border-rose-300/30 px-3 py-2 text-xs text-rose-200">اسکن دوباره</button></div>}
       {state === "ready" && (games.length ? (
         <>
           <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
@@ -53,7 +54,7 @@ export default function InstalledGamePicker() {
           <p className="mt-2 text-xs text-cyan-300">انتخاب‌شده: {selected.length} بازی</p>
           <p className="mt-1 text-[10px] text-amber-200/60">انتخاب‌ها فعلاً فقط در صفحه ذخیره می‌شوند و هنوز به VPN واقعی متصل نیستند.</p>
         </>
-      ) : <p className="mt-3 text-xs text-indigo-200/50">بازی شناسایی نشد. ممکن است اندروید بعضی بازی‌ها را از دید برنامه مخفی کرده باشد.</p>)}
+      ) : <div className="mt-3"><p className="text-xs text-indigo-200/50">بازی شناسایی نشد. ممکن است اندروید بعضی بازی‌ها را از دید برنامه مخفی کرده باشد.</p><button onClick={() => void scanGames()} className="mt-2 border border-cyan-300/20 px-3 py-2 text-xs text-cyan-200">اسکن دوباره</button></div>)}
     </section>
   );
 }
