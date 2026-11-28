@@ -11,8 +11,12 @@
       "name": "سرور گیمینگ رایگان پابجی",
       "region": "Free V2Ray configs · چند منطقه",
       "enabled": true,
-      "description": "کانفیگ‌های رایگان و به‌روزشونده از مخزن عمومی؛ سرورها تضمین پینگ یا پایداری ندارند.",
-      "sourceUrl": "https://raw.githubusercontent.com/barry-far/V2ray-config/main/All_Configs_Sub.txt"
+      "description": "اشتراک‌های رایگان V2Ray پابجی؛ دریافت و استخراج خودکار از دو منبع عمومی، بدون نمایش فهرست کانفیگ‌ها.",
+      "sourceUrl": "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Sub1.txt",
+      "sourceUrls": [
+        "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Sub1.txt",
+        "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Sub13.txt"
+      ]
     }
   ]
 }
