@@ -67,6 +67,7 @@ export default function RemoteConfigPanel() {
   }
 
   useEffect(() => {
+    loadPublicConfigs();
     let cancelled = false;
     Promise.all([
       fetch(DNS_URL, { cache: "no-store" }).then((r) => {
