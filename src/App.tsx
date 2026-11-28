@@ -54,7 +54,7 @@ export default function App() {
 
   async function connect() {
     clearTimers();
-    setConnectError("اتصال VPN واقعی هنوز به هسته اندروید وصل نشده است. این نسخه فقط تست شبکه انجام می‌دهد.");
+    setConnectError("VPN واقعی هنوز پیاده‌سازی نشده؛ انتخاب DNS یا سرور به‌تنهایی تونل ایجاد نمی‌کند.");
     setState("idle");
     setProgress(0);
     setStep(0);
