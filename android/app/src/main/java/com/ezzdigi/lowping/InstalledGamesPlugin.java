@@ -18,7 +18,7 @@ public class InstalledGamesPlugin extends Plugin {
         PackageManager pm = getContext().getPackageManager();
         JSArray result = new JSArray();
         try {
-            List<ApplicationInfo> apps = pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0));
+            List<ApplicationInfo> apps = pm.getInstalledApplications(0);
             for (ApplicationInfo app : apps) {
                 if ((app.flags & ApplicationInfo.FLAG_IS_GAME) == 0) continue;
                 JSObject item = new JSObject();
