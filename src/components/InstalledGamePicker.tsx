@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 
 type NativeGame = { packageName: string; name: string };
-type GameScanPlugin = { listGames(): Promise<{ games: NativeGame[] }> };
+type GameScanPlugin = { listGames(): Promise<{ games?: NativeGame[] }> };
 const InstalledGames = registerPlugin<GameScanPlugin>("InstalledGames");
 
 export default function InstalledGamePicker() {
@@ -11,10 +11,20 @@ export default function InstalledGamePicker() {
   const [state, setState] = useState<"loading" | "ready" | "unsupported" | "error">("loading");
 
   useEffect(() => {
-    InstalledGames.listGames().then((items) => {
-      setGames(items);
-      setState("ready");
-    }).catch(() => setState("unsupported"));
+    let cancelled = false;
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") {
+      setState("unsupported");
+      return;
+    }
+    InstalledGames.listGames()
+      .then((response) => {
+        if (cancelled) return;
+        const list = Array.isArray(response?.games) ? response.games : [];
+        setGames(list.filter((g) => g?.packageName && g?.name).sort((a, b) => a.name.localeCompare(b.name)));
+        setState("ready");
+      })
+      .catch(() => { if (!cancelled) setState("error"); });
+    return () => { cancelled = true; };
   }, []);
 
   return (
@@ -27,8 +37,8 @@ export default function InstalledGamePicker() {
         <span className="rounded border border-fuchsia-400/30 px-2 py-1 text-[10px] text-fuchsia-300" dir="ltr">APP SCAN</span>
       </div>
       {state === "loading" && <p className="mt-3 text-xs text-indigo-200/60">در حال اسکن بازی‌ها…</p>}
-      {state === "unsupported" && <p className="mt-3 text-xs text-amber-200/70">اسکن بازی‌ها فقط در نسخه Android قابل دسترس است. اپ را یک‌بار ببند و باز کن.</p>}
-      {state === "error" && <p className="mt-3 text-xs text-rose-300">اسکن بازی‌ها ناموفق بود.</p>}
+      {state === "unsupported" && <p className="mt-3 text-xs text-amber-200/70">اسکن بازی‌ها در نسخه Android در دسترس است.</p>}
+      {state === "error" && <p className="mt-3 text-xs text-rose-300">اسکن بازی‌ها خطا داد. برنامه را ببند و باز کن؛ اگر ادامه داشت، نسخه Android را دوباره نصب کن.</p>}
       {state === "ready" && (games.length ? (
         <>
           <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
@@ -41,9 +51,9 @@ export default function InstalledGamePicker() {
             })}
           </div>
           <p className="mt-2 text-xs text-cyan-300">انتخاب‌شده: {selected.length} بازی</p>
-          <p className="mt-1 text-[10px] text-amber-200/60">این انتخاب در حال حاضر فقط فهرست را مدیریت می‌کند؛ هنوز به مسیریابی VPN واقعی متصل نشده است.</p>
+          <p className="mt-1 text-[10px] text-amber-200/60">انتخاب‌ها فعلاً فقط در صفحه ذخیره می‌شوند و هنوز به VPN واقعی متصل نیستند.</p>
         </>
-      ) : <p className="mt-3 text-xs text-indigo-200/50">بازی قابل شناسایی پیدا نشد. ممکن است بعضی بازی‌ها در اندروید به‌عنوان Game ثبت نشده باشند.</p>)}
+      ) : <p className="mt-3 text-xs text-indigo-200/50">بازی شناسایی نشد. ممکن است اندروید بعضی بازی‌ها را از دید برنامه مخفی کرده باشد.</p>)}
     </section>
   );
 }
