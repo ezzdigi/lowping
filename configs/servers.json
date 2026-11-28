@@ -5,5 +5,14 @@
     "mode": "latency",
     "note": "The app can use this list as metadata for server selection. Real tunnel configs must be supplied privately and implemented in a VPN client layer."
   },
-  "servers": []
+  "servers": [
+    {
+      "id": "free-pubg-configs",
+      "name": "سرور گیمینگ رایگان پابجی",
+      "region": "Free V2Ray configs · چند منطقه",
+      "enabled": true,
+      "description": "کانفیگ‌های رایگان و به‌روزشونده از مخزن عمومی؛ سرورها تضمین پینگ یا پایداری ندارند.",
+      "sourceUrl": "https://raw.githubusercontent.com/barry-far/V2ray-config/main/All_Configs_Sub.txt"
+    }
+  ]
 }
