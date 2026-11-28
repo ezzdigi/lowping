@@ -167,8 +167,12 @@ public class LowPingVpnService extends VpnService implements PlatformInterface, 
             o.setWorkingPath(work.getAbsolutePath());
             o.setTempPath(getCacheDir().getAbsolutePath());
             o.setLogMaxLines(500L);
-            Libbox.setup(o);
-            sSetupDone = true;
+            try {
+                Libbox.setup(o);
+                sSetupDone = true;
+            } catch (Exception e) {
+                throw new IllegalStateException("Libbox setup failed", e);
+            }
         }
     }
 
@@ -261,8 +265,12 @@ public class LowPingVpnService extends VpnService implements PlatformInterface, 
         }
 
         if (options.getAutoRoute()) {
-            for (StringIterator it = options.getDNSServerAddress(); it.hasNext(); ) {
-                b.addDnsServer(it.next());
+            try {
+                for (StringIterator it = options.getDNSServerAddress(); it.hasNext(); ) {
+                    b.addDnsServer(it.next());
+                }
+            } catch (Exception e) {
+                throw new IllegalStateException("Failed to read DNS server addresses", e);
             }
             boolean v4Route = false;
             for (RoutePrefixIterator it = options.getInet4RouteAddress(); it.hasNext(); ) {
