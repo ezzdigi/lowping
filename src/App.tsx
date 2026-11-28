@@ -49,76 +49,29 @@ export default function App() {
     timers.current = [];
   };
 
+  const [connectError, setConnectError] = useState("");
+
   async function connect() {
-    setState("connecting");
+    clearTimers();
+    setConnectError("اتصال VPN واقعی هنوز به هسته اندروید وصل نشده است. این نسخه فقط تست شبکه انجام می‌دهد.");
+    setState("idle");
     setProgress(0);
     setStep(0);
-    setPings([]);
-    setSeconds(0);
-    setDown(0);
-    setUp(0);
-
-    // real network probe during first step
-    const base = await quickPing();
-    setProgress(15);
-
-    STEPS.forEach((_, i) => {
-      timers.current.push(
-        window.setTimeout(() => {
-          setStep(i);
-          setProgress(15 + ((i + 1) / STEPS.length) * 85);
-        }, 500 + i * 650)
-      );
-    });
-
-    timers.current.push(
-      window.setTimeout(() => {
-        const pool = REGIONS.filter((r) => r.id !== "auto");
-        const chosen =
-          regionId === "auto"
-            ? pool.reduce((best, r) => (r.baseLatency + Math.random() * 20 < best.baseLatency ? r : best), pool[0])
-            : REGIONS.find((r) => r.id === regionId)!;
-        setServer(chosen);
-        if (base !== null) setPings([base]);
-        setState("connected");
-      }, 500 + STEPS.length * 650 + 300)
-    );
+    setServer(null);
   }
 
   function disconnect() {
     clearTimers();
-    setState("disconnecting");
-    setProgress(100);
-    timers.current.push(
-      window.setTimeout(() => {
-        setState("idle");
-        setProgress(0);
-        setServer(null);
-      }, 900)
-    );
+    setState("idle");
+    setProgress(0);
+    setServer(null);
+    setSeconds(0);
+    setDown(0);
+    setUp(0);
+    setPings([]);
   }
 
-  // session timer + live real ping + traffic counters
-  useEffect(() => {
-    if (!connected) return;
-    const tick = window.setInterval(() => {
-      setSeconds((s) => s + 1);
-      setDown((d) => d + 0.05 + Math.random() * (boost ? 0.45 : 0.25));
-      setUp((u) => u + 0.01 + Math.random() * 0.08);
-    }, 1000);
-    let alive = true;
-    const probe = async () => {
-      const p = await quickPing();
-      if (alive) setPings((prev) => [...prev.slice(-29), p]);
-    };
-    probe();
-    const pinger = window.setInterval(probe, 2000);
-    return () => {
-      alive = false;
-      clearInterval(tick);
-      clearInterval(pinger);
-    };
-  }, [connected, boost]);
+  // No fake connected-session timer or traffic counters. These values only update after a real VPN engine is integrated.
 
   useEffect(() => clearTimers, []);
 
@@ -177,9 +130,12 @@ export default function App() {
           {/* status line */}
           <div className="-mt-2 h-14 text-center">
             {state === "idle" && (
-              <p className="text-sm text-indigo-200/70">
-                برای اتصال روی دکمه بزن <span className="neon-text-pink">●</span>
-              </p>
+              <div>
+                <p className="text-sm text-indigo-200/70">
+                  برای اتصال روی دکمه بزن <span className="neon-text-pink">●</span>
+                </p>
+                {connectError && <p className="mt-1 text-[10px] text-amber-300">{connectError}</p>}
+              </div>
             )}
             {state === "connecting" && (
               <div className="fade-in-up" key={step}>
