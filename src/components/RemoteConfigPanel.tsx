@@ -17,9 +17,10 @@ type Server = {
   description?: string;
   flag?: string;
   sourceUrl?: string;
+  sourceUrls?: string[];
 };
 type ServerManifest = { servers?: Server[] };
-type Tab = "dns" | "servers";
+type Tab = "dns" | "servers" | "free-pubg";
 type LoadState = "loading" | "ok" | "error";
 
 const DNS_URLS = [
@@ -30,6 +31,42 @@ const SERVER_URLS = [
   "https://raw.githubusercontent.com/ezzdigi/lowping/main/configs/servers.json",
   "https://cdn.jsdelivr.net/gh/ezzdigi/lowping@main/configs/servers.json",
 ];
+const FREE_PUBG_FEEDS = [
+  "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Sub1.txt",
+  "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Sub13.txt",
+];
+
+function decodeSubscription(raw: string): string {
+  const value = raw.trim();
+  if (/(?:vless|vmess|trojan|ss|ssr):\/\//i.test(value)) return value;
+  try {
+    const binary = atob(value.replace(/\s+/g, ""));
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return value;
+  }
+}
+
+function extractSubscriptionConfigs(raw: string): string[] {
+  const decoded = decodeSubscription(raw);
+  const configs = decoded
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^(vless|vmess|trojan|ss|ssr):\/\//i.test(line));
+  const unique = new Map<string, string>();
+  for (const config of configs) {
+    try {
+      const parsed = new URL(config);
+      parsed.hash = "";
+      const key = parsed.toString();
+      if (!unique.has(key)) unique.set(key, config);
+    } catch {
+      // Ignore malformed subscription entries.
+    }
+  }
+  return [...unique.values()];
+}
 
 async function fetchJson<T>(urls: string[]): Promise<T> {
   let lastError: unknown;
@@ -68,10 +105,12 @@ export default function RemoteConfigPanel({
   const [serverStatus, setServerStatus] = useState<LoadState>("loading");
   const [feedStatus, setFeedStatus] = useState<LoadState>("loading");
   const [configCount, setConfigCount] = useState<number | null>(null);
+  const [freePubgStatus, setFreePubgStatus] = useState<LoadState>("loading");
+  const [freePubgCount, setFreePubgCount] = useState<number | null>(null);
 
   const selectedDns = providers.find((provider) => provider.id === dnsSelected);
   const selectedServer = servers.find((server) => server.id === serverSelected);
-  const activeStatus = tab === "dns" ? dnsStatus : serverStatus;
+  const activeStatus = tab === "dns" ? dnsStatus : tab === "servers" ? serverStatus : freePubgStatus;
 
   async function loadConfigs() {
     setDnsStatus("loading");
@@ -121,6 +160,50 @@ export default function RemoteConfigPanel({
     void loadConfigs();
     // Load the remote manifests once when the panel mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
+    setFreePubgStatus("loading");
+
+    async function loadFreePubgFeeds() {
+      try {
+        const results = await Promise.allSettled(
+          FREE_PUBG_FEEDS.map(async (url) => {
+            const response = await fetch(url, {
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            if (!response.ok) throw new Error("Subscription HTTP error");
+            return extractSubscriptionConfigs(await response.text());
+          }),
+        );
+        const configs = results.flatMap((result) =>
+          result.status === "fulfilled" ? result.value : [],
+        );
+        if (configs.length === 0) throw new Error("No valid configs found");
+        if (!cancelled) {
+          setFreePubgCount(configs.length);
+          setFreePubgStatus("ok");
+        }
+      } catch {
+        if (!cancelled) {
+          setFreePubgCount(null);
+          setFreePubgStatus("error");
+        }
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }
+
+    void loadFreePubgFeeds();
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
   }, []);
 
   useEffect(() => {
@@ -200,7 +283,7 @@ export default function RemoteConfigPanel({
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-3 gap-2">
         <button
           onClick={() => setTab("dns")}
           className="btn-clip border px-3 py-2 text-sm font-bold transition"
@@ -221,7 +304,18 @@ export default function RemoteConfigPanel({
             color: tab === "servers" ? "#ff2bd6" : "#c4c7ee",
           }}
         >
-          Game Servers
+          سرورهای بازی
+        </button>
+        <button
+          onClick={() => setTab("free-pubg")}
+          className="btn-clip border px-2 py-2 text-xs font-bold transition"
+          style={{
+            borderColor: tab === "free-pubg" ? "#39ff88" : "rgba(255,255,255,.1)",
+            background: tab === "free-pubg" ? "#39ff8818" : "rgba(0,0,0,.2)",
+            color: tab === "free-pubg" ? "#39ff88" : "#c4c7ee",
+          }}
+        >
+          سرور گیمینگ رایگان پابجی
         </button>
       </div>
 
@@ -243,6 +337,18 @@ export default function RemoteConfigPanel({
           >
             تلاش مجدد
           </button>
+        </div>
+      )}
+
+      {tab === "free-pubg" && activeStatus === "ok" && (
+        <div className="mt-4 rounded border border-emerald-400/20 bg-black/20 p-3 text-xs text-indigo-100">
+          <p className="font-bold text-emerald-300">اشتراک‌های رایگان پابجی دریافت و استخراج شدند.</p>
+          <p className="mt-2 text-indigo-200/70">
+            {freePubgCount} کانفیگ معتبر پس از حذف موارد تکراری شناسایی شد. فهرست کانفیگ‌ها برای کاربر نمایش داده نمی‌شود.
+          </p>
+          <p className="mt-2 text-[10px] text-indigo-200/50">
+            اجرای واقعی کانفیگ به هسته VPN سازگار با V2Ray نیاز دارد؛ این هسته در نسخه فعلی پروژه وجود ندارد.
+          </p>
         </div>
       )}
 
