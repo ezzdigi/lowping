@@ -278,13 +278,17 @@ class MainActivity : AppCompatActivity() {
               modal.querySelector('#lp-exclusive-close').onclick=()=>modal.style.display='none';
               modal.querySelector('#lp-exclusive-disconnect').onclick=()=>NLBridge.disconnect();
               refresh.onclick=()=>{refresh.textContent='⟳ در حال به‌روزرسانی...';try{window.__lpRefreshServerList&&window.__lpRefreshServerList();}catch(e){}load();setTimeout(()=>{refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';load();},1200);};
+              let loadAttempts=0;
               function load(){
                 status.textContent='در حال دریافت فهرست تازه از GitHub...';
                 try{
+                  if(NLBridge.requestGamingDataRefresh)NLBridge.requestGamingDataRefresh();
                   const raw=JSON.parse(NLBridge.gamingData()),sv=JSON.parse(raw.serversJson||'{}'),dn=JSON.parse(raw.dnsJson||'{}');
                   dnsItems=dn.providers||dn.dns||[];
                   const merged=[...(sv.configs||[]),...(sv.servers||[]).filter(x=>x.enabled!==false)];
                   const seen=new Set();cfgItems=merged.filter(x=>{const key=x.conf||x.sourceUrl||x.id||x.name;if(!key||seen.has(key))return false;seen.add(key);return !!(x.conf||x.sourceUrl)});
+                  if((!dnsItems.length||!cfgItems.length)&&loadAttempts++<8){setTimeout(load,700);return;}
+                  loadAttempts=0;
                   dsel.innerHTML='';csel.innerHTML='';
                   dnsItems.forEach(x=>{const o=document.createElement('option');o.value=JSON.stringify(x.dns||x.ips||[]);o.textContent=x.name||x.id||'DNS';dsel.append(o)});
                   cfgItems.forEach((x,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=x.displayName||x.name||('سرور '+(i+1));csel.append(o)});
