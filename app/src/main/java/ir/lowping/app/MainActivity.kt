@@ -34,53 +34,39 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var premServers = "{}"
     @Volatile private var premDns = "{}"
 
-    private fun sha256(t: String): String =
-        java.security.MessageDigest.getInstance("SHA-256").digest(t.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-
     private fun todayTehran(now: Long = System.currentTimeMillis()): java.time.LocalDate =
         java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
 
-    /** کاربر را با users.json چک می‌کند. net=true یعنی مشکل از دریافت فایل بوده نه از حساب */
-    private fun verifyUser(u: String, h: String): JSONObject {
-        fun err(m: String, net: Boolean = false) = JSONObject().put("ok", false).put("msg", m).put("net", net)
-        var body: String? = null
-        var now = 0L
-        for (b in listBases) {
-            try { val r = Core.fetchWithDate(b + "users.json"); JSONObject(r.first); body = r.first; now = r.second; break } catch (_: Exception) {}
-        }
-        if (body != null) prefs.edit().putString("users", body).apply() else body = prefs.getString("users", null)
-        if (body == null) return err("دریافت لیست کاربران ناموفق بود؛ اینترنت را بررسی کن", true)
-        if (now <= 0L) now = System.currentTimeMillis()
-        val arr = (try { JSONObject(body).optJSONArray("users") } catch (_: Exception) { null }) ?: return err("فایل کاربران نامعتبر است", true)
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            if (o.optString("username").trim().lowercase() != u) continue
-            if (!o.optString("hash").equals(h, true)) break
-            if (!o.optBoolean("enabled", true)) return err("این حساب غیرفعال است")
-            val exp = o.optString("expires").trim()
-            if (exp.isEmpty()) return JSONObject().put("ok", true).put("days", -1).put("expires", "")
-            val d = try { java.time.LocalDate.parse(exp) } catch (_: Exception) { return err("تاریخ اشتراک نامعتبر است") }
-            val days = java.time.temporal.ChronoUnit.DAYS.between(todayTehran(now), d)
-            if (days < 0) return err("اشتراک شما در تاریخ $exp تمام شده؛ برای تمدید به پشتیبانی پیام بده")
-            return JSONObject().put("ok", true).put("days", days).put("expires", exp)
-        }
-        return err("نام کاربری یا رمز عبور اشتباه است")
+    private fun deviceId(): String =
+        android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unknown"
+
+    /** درخواست به API سرور؛ در خطای شبکه Exception می‌دهد */
+    private fun api(path: String, body: JSONObject): Pair<Int, JSONObject?> {
+        val r = Core.postJson(Core.API_BASE + path, body.toString())
+        val j = try { JSONObject(r.second) } catch (_: Exception) { null }
+        return r.first to j
     }
 
     private fun doLogin(user: String, pass: String): String {
-        val u = user.trim().lowercase()
-        if (u.isEmpty() || pass.isEmpty()) return JSONObject().put("ok", false).put("msg", "نام کاربری و رمز عبور را وارد کن").toString()
-        val h = sha256(u + ":" + pass)
-        val r = verifyUser(u, h)
-        if (r.optBoolean("ok")) prefs.edit().putString("sub_user", u).putString("sub_hash", h).putString("sub_exp", r.optString("expires")).apply()
-        return r.toString()
+        fun err(m: String) = JSONObject().put("ok", false).put("msg", m).toString()
+        val u = user.trim()
+        if (u.isEmpty() || pass.isEmpty()) return err("نام کاربری و رمز عبور را وارد کن")
+        return try {
+            val (code, j) = api("login.php", JSONObject().put("username", u).put("password", pass).put("device_id", deviceId()))
+            if (j != null && j.optBoolean("ok") && j.optString("token").isNotEmpty()) {
+                prefs.edit().putString("sub_token", j.getString("token")).putString("sub_exp", j.optString("expires")).apply()
+                JSONObject().put("ok", true).put("days", j.optLong("days", -1)).put("expires", j.optString("expires")).toString()
+            } else {
+                val m = j?.optString("msg") ?: ""
+                err(if (m.isNotEmpty()) m else "ورود ناموفق بود (کد $code)")
+            }
+        } catch (_: Exception) { err("ارتباط با سرور برقرار نشد؛ اینترنت را بررسی کن") }
     }
 
     /** وضعیت اشتراک ذخیره‌شده روی گوشی (با چک تاریخ) */
     private fun currentSession(): JSONObject {
         fun no() = JSONObject().put("ok", false)
-        if (prefs.getString("sub_user", null).isNullOrEmpty() || prefs.getString("sub_hash", null).isNullOrEmpty()) return no()
+        if (prefs.getString("sub_token", null).isNullOrEmpty()) return no()
         val exp = prefs.getString("sub_exp", "") ?: ""
         if (exp.isEmpty()) return JSONObject().put("ok", true).put("days", -1).put("expires", "")
         val d = try { java.time.LocalDate.parse(exp) } catch (_: Exception) { return no() }
@@ -91,25 +77,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun isSubscribed(): Boolean = currentSession().optBoolean("ok")
 
-    /** هر بار اپ باز شد: اشتراک را دوباره با سرور چک می‌کند (حذف/غیرفعال/تمدید) */
+    private fun clearSession() { prefs.edit().remove("sub_token").remove("sub_exp").apply() }
+
+    private fun lockUi() { runOnUiThread { web.evaluateJavascript("window.__lpLock&&window.__lpLock()", null) } }
+
+    /** هر بار اپ باز شد: اشتراک را با سرور چک می‌کند (حذف/غیرفعال/تمدید/دستگاه) */
     private fun revalidateAsync() {
-        val u = prefs.getString("sub_user", null) ?: return
-        val h = prefs.getString("sub_hash", null) ?: return
+        val t = prefs.getString("sub_token", null) ?: return
         Thread {
-            val r = verifyUser(u, h)
-            if (r.optBoolean("ok")) {
-                prefs.edit().putString("sub_exp", r.optString("expires")).apply()
-                runOnUiThread { web.evaluateJavascript("window.__lpApplySub&&window.__lpApplySub(" + r.toString() + ")", null) }
-            } else if (!r.optBoolean("net")) {
-                prefs.edit().remove("sub_user").remove("sub_hash").remove("sub_exp").apply()
-                runOnUiThread { web.evaluateJavascript("window.__lpLock&&window.__lpLock()", null) }
-            }
+            try {
+                val (code, j) = api("session.php", JSONObject().put("token", t))
+                if (j != null && j.optBoolean("ok")) {
+                    prefs.edit().putString("sub_exp", j.optString("expires")).apply()
+                    val r = JSONObject().put("ok", true).put("days", j.optLong("days", -1)).put("expires", j.optString("expires"))
+                    runOnUiThread { web.evaluateJavascript("window.__lpApplySub&&window.__lpApplySub(" + r.toString() + ")", null) }
+                } else if (code == 401 || code == 403) {
+                    clearSession(); lockUi()
+                }
+            } catch (_: Exception) { /* خطای شبکه: اشتراک ذخیره‌شده می‌ماند */ }
         }.apply { isDaemon = true }.start()
     }
 
-    private fun reloadPremium() {
-        premServers = loadList("premium/servers.json", premServers)
-        premDns = loadList("premium/dns.json", premDns)
+    /** لیست اختصاصی کاربر را از سرور می‌گیرد. خروجی: "" موفق، "locked" اشتراک نامعتبر، "net" مشکل شبکه */
+    private fun reloadPremium(): String {
+        val t = prefs.getString("sub_token", null) ?: return "locked"
+        return try {
+            val (code, j) = api("data.php", JSONObject().put("token", t))
+            if (j != null && j.optBoolean("ok")) {
+                premServers = JSONObject().put("servers", j.optJSONArray("servers") ?: JSONArray()).toString()
+                premDns = JSONObject().put("providers", j.optJSONArray("dns") ?: JSONArray()).toString()
+                prefs.edit().putString("sub_exp", j.optString("expires")).apply()
+                ""
+            } else if (code == 401 || code == 403) {
+                clearSession(); lockUi(); "locked"
+            } else if (premServers.length > 2 || premDns.length > 2) "" else "net"
+        } catch (_: Exception) { if (premServers.length > 2 || premDns.length > 2) "" else "net" }
     }
 
     /** اطلاع از آپدیت جدید: version.json در GitHub با نسخه‌ی نصب‌شده مقایسه می‌شود */
@@ -117,7 +119,7 @@ class MainActivity : AppCompatActivity() {
         Thread {
             try {
                 var txt: String? = null
-                for (b in listBases) { try { txt = Core.fetch(b + "version.json"); break } catch (_: Exception) {} }
+                for (u in listOf(Core.API_BASE + "version.php") + listBases.map { it + "version.json" }) { try { txt = Core.fetch(u); break } catch (_: Exception) {} }
                 if (txt == null) return@Thread
                 val o = JSONObject(txt)
                 val remote = o.optLong("versionCode", 0)
@@ -468,7 +470,7 @@ class MainActivity : AppCompatActivity() {
                 try{
                   let raw={};
                   try{raw=JSON.parse(NLBridge.premiumData()||'{}')}catch(e){raw={}}
-                  if(raw.error){status.textContent='این بخش فقط برای کاربران دارای اشتراک است';return;}
+                  if(raw.error){status.textContent=raw.error==='net'?'دریافت از سرور ناموفق بود؛ اینترنت را بررسی کن':'این بخش فقط برای کاربران دارای اشتراک است';return;}
                   let dn={},sv={};
                   try{dn=JSON.parse(raw.dnsJson||'{}')}catch(e){}
                   try{sv=JSON.parse(raw.serversJson||'{}')}catch(e){}
@@ -544,7 +546,8 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun premiumData(): String {
             if (!this@MainActivity.isSubscribed()) return JSONObject().put("error", "locked").toString()
-            this@MainActivity.reloadPremium()
+            val e = this@MainActivity.reloadPremium()
+            if (e.isNotEmpty()) return JSONObject().put("error", e).toString()
             return JSONObject().put("serversJson", premServers).put("dnsJson", premDns).toString()
         }
 

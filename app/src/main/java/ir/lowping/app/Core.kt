@@ -9,6 +9,9 @@ import java.net.URL
 
 /** وضعیت مشترک بین Activity و سرویس‌ها + ابزارهای کمکی */
 object Core {
+    /** آدرس API سرور (پوشه‌ی api روی هاست) — حتماً با / تمام شود */
+    const val API_BASE = "https://YOUR-DOMAIN.com/lowping/api/"
+
     @Volatile var status = "idle"
     @Volatile var ping = -1
     @Volatile var rx0 = 0L
@@ -64,6 +67,22 @@ object Core {
             if (c.responseCode !in 200..299) throw RuntimeException("HTTP ${c.responseCode}")
             val body = c.inputStream.bufferedReader().readText()
             return body to c.date
+        } finally { c.disconnect() }
+    }
+
+
+    /** درخواست POST با بدنه‌ی JSON؛ کد HTTP و متن پاسخ را برمی‌گرداند (در خطای شبکه Exception می‌دهد) */
+    fun postJson(url: String, json: String): Pair<Int, String> {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 15000; c.useCaches = false
+        c.requestMethod = "POST"; c.doOutput = true
+        c.setRequestProperty("User-Agent", "LOWPiNG/1.0")
+        c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        try {
+            c.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val st = if (code in 200..299) c.inputStream else c.errorStream
+            return code to (st?.bufferedReader()?.use { it.readText() } ?: "")
         } finally { c.disconnect() }
     }
 
