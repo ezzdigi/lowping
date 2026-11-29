@@ -278,23 +278,20 @@ class MainActivity : AppCompatActivity() {
               modal.querySelector('#lp-exclusive-close').onclick=()=>modal.style.display='none';
               modal.querySelector('#lp-exclusive-disconnect').onclick=()=>NLBridge.disconnect();
               refresh.onclick=()=>{refresh.textContent='⟳ در حال به‌روزرسانی...';load().finally(()=>{refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';});};
-              async function fetchJson(urls){
-                let lastError=null;
-                for(const url of urls){
-                  try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
-                    const response=await fetch(url,{cache:'no-store',signal:controller.signal});clearTimeout(timer);
-                    if(!response.ok)throw new Error('HTTP '+response.status);
-                    return await response.json();
-                  }catch(e){lastError=e;}
-                }
-                throw lastError||new Error('فهرست در دسترس نیست');
-              }
-              const dnsUrls=['https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json','https://cdn.jsdelivr.net/gh/ezzdigi/lowping@main/dns.json','https://raw.githack.com/ezzdigi/lowping/main/dns.json'];
-              const serverUrls=['https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json','https://cdn.jsdelivr.net/gh/ezzdigi/lowping@main/servers.json','https://raw.githack.com/ezzdigi/lowping/main/servers.json'];
+              function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
               async function load(){
-                status.textContent='در حال دریافت مستقیم فهرست از منابع...';dsel.innerHTML='';csel.innerHTML='';
+                status.textContent='در حال دریافت فهرست از برنامه...';dsel.innerHTML='';csel.innerHTML='';
                 try{
-                  const [dn,sv]=await Promise.all([fetchJson(dnsUrls),fetchJson(serverUrls)]);
+                  if(NLBridge.requestGamingDataRefresh)NLBridge.requestGamingDataRefresh();
+                  let rawData=null;
+                  for(let attempt=0;attempt<24;attempt++){
+                    const raw=NLBridge.gamingData();
+                    const parsed=JSON.parse(raw||'{}');
+                    if(parsed.serversJson&&parsed.serversJson!=='{}'&&parsed.dnsJson&&parsed.dnsJson!=='{}'){rawData=parsed;break;}
+                    await wait(500);
+                  }
+                  if(!rawData)throw new Error('برنامه نتوانست فایل‌های servers.json و dns.json را دریافت کند');
+                  const dn=JSON.parse(rawData.dnsJson||'{}'),sv=JSON.parse(rawData.serversJson||'{}');
                   dnsItems=(dn.providers||dn.dns||[]).filter(x=>x&&x.name&&(x.dns||x.ips));
                   const merged=[...(sv.configs||[]),...(sv.servers||[])].filter(x=>x&&x.enabled!==false);
                   const seen=new Set();cfgItems=merged.filter(x=>{const key=x.conf||x.sourceUrl||x.id||x.name;if(!key||seen.has(key))return false;seen.add(key);return !!(x.conf||x.sourceUrl)});
@@ -302,7 +299,7 @@ class MainActivity : AppCompatActivity() {
                   cfgItems.forEach((x,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=x.displayName||x.name||('سرور '+(i+1));csel.append(o)});
                   status.textContent='فهرست دریافت شد: '+dnsItems.length+' DNS و '+cfgItems.length+' سرور/کانفیگ';
                   if(!dnsItems.length||!cfgItems.length)status.textContent+=' (یکی از فهرست‌ها خالی است)';
-                }catch(e){status.textContent='دریافت ناموفق: '+String(e&&e.message||e)+' — دوباره تلاش کنید';}
+                }catch(e){status.textContent='دریافت ناموفق: '+String(e&&e.message||e)+' — دکمه به‌روزرسانی را بزنید';}
               }
                             modal.querySelector('#lp-exclusive-connect').onclick=()=>{
                 if(mode==='dns'){const d=JSON.parse(dsel.value||'[]');if(!d.length){status.textContent='DNS معتبر انتخاب نشده';return;}NLBridge.connect(JSON.stringify({name:'DNS گیمینگ اختصاصی',kind:'dns',dns:{name:'DNS گیمینگ اختصاصی',dns:d},selectedDns:d,games:[]}));status.textContent='درخواست اتصال DNS ارسال شد';}
