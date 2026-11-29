@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
                     val dnsLine = "DNS = " + dns.joinToString(", ")
                     val ifaceStart = config.indexOf("[Interface]", ignoreCase = true)
                     if (ifaceStart >= 0) {
-                        val peerStart = config.indexOf("[Peer]", ifaceStart, ignoreCase = true).let { if (it < 0) config.length else it
+                        val peerStart = config.indexOf("[Peer]", ifaceStart, ignoreCase = true).let { if (it < 0) config.length else it }
                         val iface = config.substring(ifaceStart, peerStart)
                         val updatedIface = if (iface.lines().any { it.trim().startsWith("DNS", true) && it.contains("=") }) {
                             iface.replace(Regex("(?im)^\\s*DNS\\s*=.*$"), dnsLine)
