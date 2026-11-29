@@ -10,6 +10,8 @@ import libv2ray.Libv2ray
 class XrayVpnService : VpnService() {
     companion object {
         @Volatile var instance: XrayVpnService? = null
+        // XUDP BaseKey: URL-safe Base64 encoding of exactly 32 bytes.
+        private const val XUDP_BASE_KEY = "qdSp6pc5KTASHgpf7qc1ltKWoNbS45gQrZdnl6ExOWA"
     }
 
     private var pfd: ParcelFileDescriptor? = null
@@ -44,7 +46,7 @@ class XrayVpnService : VpnService() {
             val fd = b.establish() ?: throw IllegalStateException("ساخت تونل VPN ناموفق بود")
             pfd = fd
 
-            Libv2ray.initCoreEnv(filesDir.absolutePath, "lowping")
+            Libv2ray.initCoreEnv(filesDir.absolutePath, XUDP_BASE_KEY)
             val c = Libv2ray.newCoreController(object : CoreCallbackHandler {
                 override fun startup(): Long = 0
                 override fun shutdown(): Long = 0
