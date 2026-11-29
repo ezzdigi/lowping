@@ -1,0 +1,10 @@
+{
+  "users": [
+    {
+      "username": "koroush",
+      "hash": "a231d36c2c811e9808e044ba6b9280dae1feb8f1cef36f2c878f8e8c87ee4f63",
+      "expires": "2030-01-01",
+      "enabled": true
+    }
+  ]
+}
