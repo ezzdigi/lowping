@@ -18,9 +18,24 @@ object WgController {
 
     fun up(ctx: Context, conf: String, apps: List<String>) {
         val b = backend ?: GoBackend(ctx.applicationContext).also { backend = it }
-        val hasDns = conf.lines().any { it.trim().startsWith("DNS", true) && it.contains("=") }
+        // Normalize configs pasted/stored with escaped line breaks or a BOM.
+        val normalized = conf
+            .replace("\\r\\n", "\n")
+            .replace("\\n", "\n")
+            .replace("\\r", "\n")
+            .replace("\\t", " ")
+            .replace("\uFEFF", "")
+            .replace("&#91;", "[")
+            .replace("&#93;", "]")
+            .replace("&lbrack;", "[")
+            .replace("&rbrack;", "]")
+            .trim()
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        val hasDns = normalized.lines().any { it.trim().startsWith("DNS", true) && it.contains("=") }
         val out = ArrayList<String>()
-        for (ln in conf.lines()) {
+        for (ln in normalized.lines()) {
             out.add(ln)
             if (ln.trim().equals("[Interface]", true)) {
                 if (!hasDns) out.add("DNS = 1.1.1.1, 8.8.8.8")
