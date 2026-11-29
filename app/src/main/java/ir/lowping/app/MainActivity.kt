@@ -272,7 +272,7 @@ class MainActivity : AppCompatActivity() {
               wrap.querySelector('#lp-exclusive-dns').onclick=()=>open('dns');wrap.querySelector('#lp-exclusive-config').onclick=()=>open('config');
               modal.querySelector('#lp-exclusive-close').onclick=()=>modal.style.display='none';
               modal.querySelector('#lp-exclusive-disconnect').onclick=()=>NLBridge.disconnect();
-              refresh.onclick=load;
+              refresh.onclick=()=>{try{window.__lpRefreshServerList&&window.__lpRefreshServerList();}catch(e){}load();};
               function load(){
                 status.textContent='در حال دریافت فهرست تازه از GitHub...';
                 try{
