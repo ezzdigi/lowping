@@ -31,80 +31,28 @@ const el=hl.filter(G=>G!==null),z=el.length?el[el.length-1]:null,M=el.length?Mat
   </head>
   <body>
     <div id="root"></div>
-  <script>(()=>{
-const K='nl_items',S='nl_sel';
-const load=()=>{try{return JSON.parse(localStorage.getItem(K)||'[]')}catch(e){return[]}};
-const save=a=>{try{localStorage.setItem(K,JSON.stringify(a))}catch(e){}};
-const getSel=()=>{try{return localStorage.getItem(S)}catch(e){return null}};
-const setSel=v=>{try{v?localStorage.setItem(S,v):localStorage.removeItem(S)}catch(e){}};
-window.__nlGetSel=()=>{const id=getSel();return load().find(x=>x.id===id)||null};
-
-const st=document.createElement('style');
-st.textContent=`
-#nl-fab{position:fixed;left:16px;bottom:16px;z-index:50;padding:12px 16px;border:1px solid #00fff0;background:#0d0820ee;color:#00fff0;font:700 13px Vazirmatn,sans-serif;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);box-shadow:0 0 18px #00fff033}
-#nl-ov{position:fixed;inset:0;z-index:60;background:#000a;display:none}
-#nl-sh{position:absolute;right:0;left:0;bottom:0;max-height:86vh;overflow:auto;background:#0b0618;border-top:1px solid #ff2bd6;padding:16px;color:#c4c7ee;font:400 13px Vazirmatn,sans-serif;direction:rtl}
-#nl-sh h3{color:#fff;font-weight:900;font-size:15px;margin-bottom:10px}
-#nl-sh .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
-#nl-sh .tabs button{padding:8px;border:1px solid #ffffff1a;background:#0003;color:#c4c7ee;font:700 13px Vazirmatn,sans-serif}
-#nl-sh .tabs button.on{border-color:#00fff0;background:#00fff018;color:#00fff0}
-#nl-sh input,#nl-sh textarea{width:100%;box-sizing:border-box;background:#0006;border:1px solid #ffffff1a;color:#fff;padding:10px;margin-bottom:8px;font:12px ui-monospace,monospace;direction:ltr;text-align:left}
-#nl-sh textarea{height:110px}
-#nl-sh .row{display:flex;gap:8px;align-items:center}
-#nl-sh .btn{flex:1;padding:11px;border:1px solid #39ff8866;background:#39ff8818;color:#39ff88;font:900 13px Vazirmatn,sans-serif}
-#nl-sh .btn.x{border-color:#ffffff22;background:#0003;color:#c4c7ee;flex:0 0 auto;padding:11px 16px}
-#nl-sh .it{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #ffffff14;background:#0003;margin-top:8px}
-#nl-sh .it.sel{border-color:#00fff0;background:#00fff012}
-#nl-sh .it b{color:#fff;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#nl-sh .tag{font-size:10px;color:#ff2bd6;border:1px solid #ff2bd655;padding:1px 6px}
-#nl-sh .del{color:#ff3b6b;background:none;border:0;font-size:18px}
-#nl-sh .hint{font-size:11px;color:#8b8fb8;margin:6px 0}
-#nl-sh .err{color:#ff3b6b;font-size:12px;min-height:16px}`;
-document.head.appendChild(st);
-
-const el=(t,p={},...c)=>{const e=document.createElement(t);Object.assign(e,p);c.forEach(x=>e.append(x));return e};
-let tab='v2ray';
-const hints={v2ray:'لینک vless:// vmess:// trojan:// ss:// (چند خط هم می‌شود) یا لینک اشتراک http',wg:'متن کامل فایل .conf وایرگارد را اینجا بچسبان',dns:'آی‌پی DNS را وارد کن؛ مثلاً 1.1.1.1 و 8.8.8.8'};
-const labels={v2ray:'V2Ray',wg:'WireGuard',dns:'DNS'};
-
-const fab=el('button',{id:'nl-fab',textContent:'＋ کانفیگ من'});
-const ov=el('div',{id:'nl-ov'}),sh=el('div',{id:'nl-sh'});
-ov.append(sh);document.body.append(fab,ov);
-fab.onclick=()=>{render();ov.style.display='block'};
-ov.onclick=e=>{if(e.target===ov)ov.style.display='none'};
-
-function render(msg){
-  sh.replaceChildren();
-  sh.append(el('h3',{textContent:'کانفیگ‌های من'}));
-  const tabs=el('div',{className:'tabs'});
-  Object.keys(labels).forEach(k=>tabs.append(el('button',{textContent:labels[k],className:tab===k?'on':'',onclick:()=>{tab=k;render()}})));
-  sh.append(tabs);
-  const name=el('input',{placeholder:'نام (اختیاری)',dir:'rtl'});
-  const val=tab==='dns'?el('input',{placeholder:'1.1.1.1, 8.8.8.8'}):el('textarea',{placeholder:tab==='wg'?'[Interface]\nPrivateKey = ...\nAddress = ...\n\n[Peer]\nPublicKey = ...\nEndpoint = ...\nAllowedIPs = 0.0.0.0/0':'vless://...'});
-  const err=el('div',{className:'err',textContent:msg||''});
-  const add=el('button',{className:'btn',textContent:'ذخیره',onclick:()=>{
-    const v=val.value.trim();let ok=false;
-    if(tab==='v2ray')ok=/^(vless|vmess|trojan|ss):\/\//im.test(v)||/^https?:\/\//i.test(v);
-    if(tab==='wg')ok=/\[Interface\]/i.test(v)&&/\[Peer\]/i.test(v);
-    if(tab==='dns')ok=/\b\d{1,3}(\.\d{1,3}){3}\b/.test(v);
-    if(!ok)return render('ورودی معتبر نیست.');
-    const a=load();const id='i'+Date.now();
-    a.push({id,type:tab,name:name.value.trim()||(labels[tab]+' '+(a.length+1)),value:v});
-    save(a);setSel(id);render();
-  }});
-  const paste=el('button',{className:'btn x',textContent:'چسباندن',onclick:async()=>{try{val.value=await navigator.clipboard.readText()}catch(e){}}});
-  sh.append(name,val,el('div',{className:'hint',textContent:hints[tab]}),err,el('div',{className:'row'},add,paste));
-  const items=load().filter(x=>x.type===tab);
-  items.forEach(x=>{
-    const on=getSel()===x.id;
-    sh.append(el('div',{className:'it'+(on?' sel':'')},
-      el('span',{className:'tag',textContent:labels[x.type]}),
-      el('b',{textContent:x.name,onclick:()=>{setSel(on?null:x.id);render()}}),
-      el('span',{textContent:on?'✓ انتخاب‌شده':'',style:'color:#00fff0;font-size:11px'}),
-      el('button',{className:'del',textContent:'×',onclick:()=>{save(load().filter(y=>y.id!==x.id));if(on)setSel(null);render()}})));
-  });
-  sh.append(el('div',{className:'hint',textContent:'مورد انتخاب‌شده با دکمه‌ی بزرگ اتصال وصل می‌شود. اگر چیزی انتخاب نشود، اتصال خودکار انجام می‌شود.'}));
-}
+  
+<style>
+/* Game logo sizing: preserve proportions and keep every logo inside its tile */
+img[src*="/game-icons/"]{width:100%;height:100%;max-width:76px;max-height:76px;aspect-ratio:1/1;object-fit:contain;object-position:center;display:block;margin:auto}
+.game-icon,img[src*="/game-icons/"]{overflow:hidden}
+#root img[src*="/game-icons/"]{border-radius:10px}
+</style>
+<script>
+(function(){
+  function moveConnectionPicker(){
+    const sections=[...document.querySelectorAll("#root section")];
+    const picker=sections.find(s=>s.innerText.includes("انتخاب اتصال"));
+    const tester=sections.find(s=>s.innerText.includes("تست اتصال"));
+    if(picker&&tester&&picker.parentElement===tester.parentElement&&picker!==tester){
+      if(picker.nextElementSibling!==tester) tester.parentElement.insertBefore(picker,tester);
+    }
+  }
+  const observer=new MutationObserver(moveConnectionPicker);
+  observer.observe(document.getElementById("root")||document.body,{childList:true,subtree:true});
+  window.addEventListener("load",moveConnectionPicker);
+  setTimeout(moveConnectionPicker,300);
+  setTimeout(moveConnectionPicker,1200);
 })();
 </script>
 </body>

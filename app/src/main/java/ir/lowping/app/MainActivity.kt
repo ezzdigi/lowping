@@ -240,11 +240,13 @@ class MainActivity : AppCompatActivity() {
             )
             val pm = packageManager
             val arr = JSONArray()
+            val speedtestPackages = setOf("com.ookla.speedtest", "org.zwanoo.android.speedtest")
             for (ai in pm.getInstalledApplications(0)) {
                 if (ai.packageName == packageName) continue
+                val isSpeedtest = ai.packageName in speedtestPackages
                 val isGame = (ai.flags and ApplicationInfo.FLAG_IS_GAME) != 0 ||
                     ai.category == ApplicationInfo.CATEGORY_GAME || ai.packageName in known
-                if (!isGame) continue
+                if (!isGame && !isSpeedtest) continue
                 arr.put(JSONObject().put("name", pm.getApplicationLabel(ai).toString()).put("packageName", ai.packageName))
             }
             return JSONObject().put("games", arr).toString()
