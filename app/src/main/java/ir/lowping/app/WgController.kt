@@ -3,6 +3,7 @@ package ir.lowping.app
 import android.content.Context
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
+import com.wireguard.config.BadConfigException
 import com.wireguard.config.Config
 import java.io.ByteArrayInputStream
 
@@ -26,7 +27,15 @@ object WgController {
                 if (apps.isNotEmpty()) out.add("IncludedApplications = " + apps.joinToString(", "))
             }
         }
-        val cfg = Config.parse(ByteArrayInputStream(out.joinToString("\n").toByteArray()))
+        val cfg = try {
+            Config.parse(ByteArrayInputStream(out.joinToString("\n").toByteArray()))
+        } catch (e: BadConfigException) {
+            val text = e.text?.toString()?.takeIf { it.isNotBlank() } ?: "—"
+            throw IllegalArgumentException(
+                "WireGuard config: section=${e.section}, location=${e.location}, reason=${e.reason}, text=$text",
+                e
+            )
+        }
         b.setState(tunnel, Tunnel.State.UP, cfg)
         active = true
     }
