@@ -281,6 +281,11 @@ class MainActivity : AppCompatActivity() {
         val js = """
           (function(){
             if(window.__lpHomeGamingInit)return;window.__lpHomeGamingInit=true;
+            if(!document.getElementById('lp-tg-footer')){
+              const tg=document.createElement('div');tg.id='lp-tg-footer';tg.style.cssText='display:flex;justify-content:center;padding:18px 0 28px';
+              tg.innerHTML='<a href="https://t.me/ezzgametm" style="display:flex;align-items:center;gap:10px;padding:10px 18px;border:1px solid #229ED9;border-radius:14px;background:#0b1624;color:#fff;text-decoration:none;font:800 13px Vazirmatn,sans-serif"><svg width="28" height="28" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#229ED9"/><path fill="#fff" d="M5 11.8l13.2-5.1c.6-.2 1.1.1.9 1l-2.2 10.6c-.2.7-.6.9-1.2.6l-3.3-2.4-1.6 1.5c-.2.2-.3.3-.7.3l.2-3.4 6.2-5.6c.3-.2-.1-.4-.4-.2l-7.7 4.8-3.3-1c-.7-.2-.7-.7.2-1.1z"/></svg><span>پشتیبانی در تلگرام</span></a>';
+              document.body.appendChild(tg);
+            }
             const observer=new MutationObserver(()=>setup());
             observer.observe(document.getElementById('root')||document.body,{childList:true,subtree:true});
             function setup(){
@@ -294,7 +299,7 @@ class MainActivity : AppCompatActivity() {
               const refresh=document.createElement('button');refresh.id='lp-refresh-lists';refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';refresh.style.cssText='width:100%;margin:8px 0 0;padding:10px;background:#102334;color:#67e8f9;border:1px solid #0891b2;border-radius:10px;font:800 12px Vazirmatn,sans-serif';
               const preview=document.createElement('div');preview.id='lp-list-preview';preview.style.cssText='display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;font:12px Vazirmatn,sans-serif;color:#e9d5ff';
               preview.innerHTML='<div style="border:1px solid #22d3ee44;border-radius:12px;padding:10px;background:#090516"><b style="color:#67e8f9">DNS گیمینگ</b><div id="lp-dns-list" style="margin-top:6px;color:#ddd">در حال دریافت فهرست...</div></div><div style="border:1px solid #a855f744;border-radius:12px;padding:10px;background:#090516"><b style="color:#c4b5fd">سرورهای بازی</b><div id="lp-server-list" style="margin-top:6px;color:#ddd">در حال دریافت فهرست...</div></div>';
-              card.append(wrap,refresh,preview);
+              card.append(wrap,refresh);
               picker.parentNode.insertBefore(card,picker);
               function safeList(items){return items.map(x=>'<div style="padding:5px 0;border-bottom:1px solid #ffffff12">'+String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</div>').join('');}
               function renderPreview(){
@@ -310,8 +315,7 @@ class MainActivity : AppCompatActivity() {
               }
               refreshGamingDataAsync(true);
               renderPreview();
-              setInterval(renderPreview,1500);
-              const modal=document.createElement('div');modal.id='lp-exclusive-modal';modal.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:#05030fee;padding:16px;overflow:auto;color:white;font-family:Vazirmatn,sans-serif';
+                            const modal=document.createElement('div');modal.id='lp-exclusive-modal';modal.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:#05030fee;padding:16px;overflow:auto;color:white;font-family:Vazirmatn,sans-serif';
               modal.innerHTML='<div style="max-width:460px;margin:30px auto;background:#10091d;border:1px solid #22d3ee55;border-radius:20px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center"><b id="lp-exclusive-title" style="color:#67e8f9">اتصال اختصاصی</b><button id="lp-exclusive-close" style="background:#28143b;color:white;border:1px solid #a855f7;border-radius:10px;padding:8px">✕</button></div><div id="lp-exclusive-refresh-msg" style="margin:10px 0;color:#67e8f9">فهرست را تازه دریافت کنید.</div><label id="lp-exclusive-dns-label">DNS</label><select id="lp-exclusive-dns-select" style="width:100%;padding:12px;margin:6px 0;background:#090516;color:white;border:1px solid #0891b2;border-radius:10px"></select><label id="lp-exclusive-config-label">کانفیگ / سرور</label><select id="lp-exclusive-config-select" style="width:100%;padding:12px;margin:6px 0;background:#090516;color:white;border:1px solid #a855f7;border-radius:10px"></select><button id="lp-exclusive-connect" style="width:100%;padding:13px;margin:10px 0;background:linear-gradient(100deg,#6d28d9,#0891b2);color:white;border:0;border-radius:12px;font-weight:bold">اتصال</button><button id="lp-exclusive-disconnect" style="width:100%;padding:12px;background:#991b1b;color:white;border:0;border-radius:12px">قطع اتصال دستی</button></div>';
               document.body.append(modal);
               let loggedIn=false,mode='dns',dnsItems=[],cfgItems=[];
