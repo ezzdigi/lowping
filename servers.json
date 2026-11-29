@@ -36,6 +36,12 @@
       "conf": "[Interface]\nAddress = 172.104.185.69/32\nDNS = 172.104.185.69, 78.157.42.101\nMTU = 1200\nPrivateKey = 0KjOwGycHr1/rC96zHdfhA7jkCnCUieNM0qVvleDMXk=\n\n[Peer]\nAllowedIPs = 4.78.170.46/32\nPersistentKeepalive = 25\nPublicKey = NQ091wE6Qn6T+mGdGgS2cE64pISymljOUhrxZ79qpBM=\n",
       "group": "Gaming",
       "displayName": "Pro 1"
+    },
+    {
+      "name": "WSCONFIG",
+      "displayName": "WSCONFIG · Free",
+      "group": "Gaming",
+      "conf": "#WSCONFIG #WSDNSFREE #FREE BY WSCONFIG\n[Interface]\nAddress = 47.200.206.137/32\nPrivateKey = MI+22jC1j7cGTf8yh2U40i2EptdujT4xYLTPzdZSTk=\nDNS = 1.1.1.1, 208.67.222.222, 151.80.21.28, 88.198.116.74, 185.44.4.61, 77.76.196.140, 116.203.54.102, 147.154.236.164, 46.224.136.244, 46.225.22.120\nMTU = 1500\n[Peer]\nPublicKey = OOMDdrq/9IHGLQEghJcfpHFbloUqeAGfkXss65zYjEg=\nEndpoint = 81.201.149.183:5182\nAllowedIPs = 51.77.20.189/32\nPersistentKeepalive = 2"
     }
   ],
   "updated": "2026-11-29",
