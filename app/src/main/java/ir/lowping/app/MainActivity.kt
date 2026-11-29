@@ -267,8 +267,25 @@ class MainActivity : AppCompatActivity() {
               const wrap=document.createElement('div');wrap.id='lp-exclusive-home';wrap.style.cssText='display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0;width:100%';
               wrap.innerHTML='<button id="lp-exclusive-dns" disabled style="padding:12px 8px;border-radius:13px;border:1px solid #22d3ee;background:#141022;color:#777;font:800 12px Vazirmatn,sans-serif;opacity:.5">DNS گیمینگ اختصاصی · قفل</button><button id="lp-exclusive-config" disabled style="padding:12px 8px;border-radius:13px;border:1px solid #a855f7;background:#141022;color:#777;font:800 12px Vazirmatn,sans-serif;opacity:.5">کانفیگ گیمینگ اختصاصی · قفل</button>';
               const refresh=document.createElement('button');refresh.id='lp-refresh-lists';refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';refresh.style.cssText='width:100%;margin:8px 0 0;padding:10px;background:#102334;color:#67e8f9;border:1px solid #0891b2;border-radius:10px;font:800 12px Vazirmatn,sans-serif';
-              card.append(wrap,refresh);
+              const preview=document.createElement('div');preview.id='lp-list-preview';preview.style.cssText='display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;font:12px Vazirmatn,sans-serif;color:#e9d5ff';
+              preview.innerHTML='<div style="border:1px solid #22d3ee44;border-radius:12px;padding:10px;background:#090516"><b style="color:#67e8f9">DNS گیمینگ</b><div id="lp-dns-list" style="margin-top:6px;color:#ddd">در حال دریافت فهرست...</div></div><div style="border:1px solid #a855f744;border-radius:12px;padding:10px;background:#090516"><b style="color:#c4b5fd">سرورهای بازی</b><div id="lp-server-list" style="margin-top:6px;color:#ddd">در حال دریافت فهرست...</div></div>';
+              card.append(wrap,refresh,preview);
               picker.parentNode.insertBefore(card,picker);
+              function safeList(items){return items.map(x=>'<div style="padding:5px 0;border-bottom:1px solid #ffffff12">'+String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</div>').join('');}
+              function renderPreview(){
+                try{
+                  const raw=JSON.parse((NLBridge.gamingData&&NLBridge.gamingData())||'{}');
+                  const dn=JSON.parse(raw.dnsJson||'{}'),sv=JSON.parse(raw.serversJson||'{}');
+                  const dns=(dn.providers||dn.dns||[]).filter(x=>x&&x.name&&(x.dns||x.ips)).map(x=>x.name);
+                  const servers=[...(sv.configs||[]),...(sv.servers||[])].filter(x=>x&&x.enabled!==false&&(x.conf||x.sourceUrl)).map(x=>x.displayName||x.name||x.id||'سرور');
+                  const d=document.getElementById('lp-dns-list'),s=document.getElementById('lp-server-list');
+                  if(d)d.innerHTML=dns.length?safeList(dns):'فهرست DNS خالی است یا هنوز دریافت نشده';
+                  if(s)s.innerHTML=servers.length?safeList(servers):'فهرست سرورها خالی است یا هنوز دریافت نشده';
+                }catch(e){const d=document.getElementById('lp-dns-list'),s=document.getElementById('lp-server-list');if(d)d.textContent='خطا در خواندن DNS';if(s)s.textContent='خطا در خواندن سرورها';}
+              }
+              refreshGamingDataAsync(true);
+              renderPreview();
+              setInterval(renderPreview,1500);
               const modal=document.createElement('div');modal.id='lp-exclusive-modal';modal.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:#05030fee;padding:16px;overflow:auto;color:white;font-family:Vazirmatn,sans-serif';
               modal.innerHTML='<div style="max-width:460px;margin:30px auto;background:#10091d;border:1px solid #22d3ee55;border-radius:20px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center"><b id="lp-exclusive-title" style="color:#67e8f9">اتصال اختصاصی</b><button id="lp-exclusive-close" style="background:#28143b;color:white;border:1px solid #a855f7;border-radius:10px;padding:8px">✕</button></div><div id="lp-exclusive-refresh-msg" style="margin:10px 0;color:#67e8f9">فهرست را تازه دریافت کنید.</div><label id="lp-exclusive-dns-label">DNS</label><select id="lp-exclusive-dns-select" style="width:100%;padding:12px;margin:6px 0;background:#090516;color:white;border:1px solid #0891b2;border-radius:10px"></select><label id="lp-exclusive-config-label">کانفیگ / سرور</label><select id="lp-exclusive-config-select" style="width:100%;padding:12px;margin:6px 0;background:#090516;color:white;border:1px solid #a855f7;border-radius:10px"></select><button id="lp-exclusive-connect" style="width:100%;padding:13px;margin:10px 0;background:linear-gradient(100deg,#6d28d9,#0891b2);color:white;border:0;border-radius:12px;font-weight:bold">اتصال</button><button id="lp-exclusive-disconnect" style="width:100%;padding:12px;background:#991b1b;color:white;border:0;border-radius:12px">قطع اتصال دستی</button></div>';
               document.body.append(modal);
@@ -280,7 +297,7 @@ class MainActivity : AppCompatActivity() {
               wrap.querySelector('#lp-exclusive-dns').onclick=()=>open('dns');wrap.querySelector('#lp-exclusive-config').onclick=()=>open('config');
               modal.querySelector('#lp-exclusive-close').onclick=()=>modal.style.display='none';
               modal.querySelector('#lp-exclusive-disconnect').onclick=()=>NLBridge.disconnect();
-              refresh.onclick=()=>{refresh.textContent='⟳ در حال به‌روزرسانی...';load().finally(()=>{refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';});};
+              refresh.onclick=()=>{refresh.textContent='⟳ در حال به‌روزرسانی...';refreshGamingDataAsync(true);renderPreview();load().finally(()=>{renderPreview();refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';});};
               function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
               async function load(){
                 status.textContent='در حال دریافت فهرست...';dsel.innerHTML='';csel.innerHTML='';
