@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
     private fun push(s: String, m: String) {
         runOnUiThread {
             web.evaluateJavascript(
-                "window.__nlOnStatus&&window.__nlOnStatus(${JSONObject.quote(s)},${JSONObject.quote(m)})", null
+                "window.__nlOnStatus&&window.__nlOnStatus(${JSONObject.quote(s)},${JSONObject.quote(m)});window.__lowpingAccountStatus&&window.__lowpingAccountStatus(${JSONObject.quote(s)},${JSONObject.quote(m)})", null
             )
         }
     }
@@ -194,19 +194,68 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun connectAccountWireGuard(appsJson: String) {
+        Thread {
+            try {
+                if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
+                stopAll()
+                val apps = try { val a=JSONArray(appsJson); List(a.length()) { a.getString(it) } } catch (_:Exception) { emptyList() }
+                val config = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/account/wireguard.conf")
+                if (!config.contains("[Interface]", true) || !config.contains("[Peer]", true) || config.contains("REPLACE_")) {
+                    Core.emit("error", "فایل account/wireguard.conf نمونه است؛ کانفیگ واقعی WireGuard را جایگزین کنید")
+                    return@Thread
+                }
+                WgController.up(this, config, apps)
+                Core.emit("connected", "LOWPiNG Account WireGuard")
+                Core.startPing("1.1.1.1", 443)
+            } catch (e: Throwable) { Core.emit("error", e.message ?: "اتصال WireGuard حساب ناموفق بود") }
+        }.start()
+    }
+
+    private fun connectAccountDns(appsJson: String) {
+        Thread {
+            try {
+                if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
+                stopAll()
+                val apps = try { val a=JSONArray(appsJson); List(a.length()) { a.getString(it) } } catch (_:Exception) { emptyList() }
+                val dns = Core.ips(Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/account/dns.json"))
+                if (dns.isEmpty()) { Core.emit("error", "DNS معتبر در account/dns.json پیدا نشد"); return@Thread }
+                startXray(null, dns, apps, true, "LOWPiNG Account DNS")
+            } catch (e: Throwable) { Core.emit("error", e.message ?: "اتصال DNS حساب ناموفق بود") }
+        }.start()
+    }
+
     private fun injectAccountPanel() {
         val js = """
             (function(){
               if(document.getElementById('lowping-account-fab')) return;
               const fab=document.createElement('button'); fab.id='lowping-account-fab';
-              fab.textContent='حساب من'; fab.style.cssText='position:fixed;z-index:99998;bottom:24px;left:18px;border:1px solid #a855f7;background:#190b2b;color:#fff;padding:12px 18px;border-radius:16px;font:700 14px Vazirmatn,sans-serif;box-shadow:0 0 18px #9333ea66';
-              const panel=document.createElement('div');panel.id='lowping-account-panel';panel.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:#07030eeF;color:#fff;padding:22px;overflow:auto;font-family:Vazirmatn,sans-serif';
-              panel.innerHTML='<div style="max-width:440px;margin:12vh auto;background:#160b25;border:1px solid #9333ea;border-radius:22px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">حساب من</b><button id="lowping-account-close" style="background:#29153b;color:#fff;border:0;border-radius:10px;padding:8px 12px">بستن ✕</button></div><p style="color:#c4b5fd">تنظیم اتصال اختصاصی کالاف دیوتی موبایل</p><button id="lowping-codm-wg" style="width:100%;padding:13px;margin:8px 0;background:#6d28d9;color:white;border:0;border-radius:12px;font-weight:bold">اتصال CODM با WireGuard</button><button id="lowping-codm-dns" style="width:100%;padding:13px;margin:8px 0;background:#312044;color:white;border:1px solid #a855f7;border-radius:12px;font-weight:bold">اتصال CODM با DNS</button><button id="lowping-codm-stop" style="width:100%;padding:13px;margin:8px 0;background:#991b1b;color:white;border:0;border-radius:12px;font-weight:bold">قطع اتصال (دستی)</button><p style="font-size:12px;color:#b6a4c8;line-height:1.8">کانفیگ WireGuard: configs/codm/wireguard/server-01.conf<br>DNS: configs/codm/dns.json<br>برای استفاده، کانفیگ سرور خودت را جایگزین فایل نمونه کن. کلید خصوصی را در مخزن عمومی قرار نده.</p></div>';
+              fab.textContent='حساب من';
+              fab.style.cssText='position:fixed;z-index:99998;top:14px;left:14px;border:1px solid #a855f7;background:#190b2b;color:#fff;padding:10px 16px;border-radius:14px;font:700 14px Vazirmatn,sans-serif;box-shadow:0 0 18px #9333ea66;margin:8px';
+              const panel=document.createElement('div');panel.id='lowping-account-panel';panel.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:#07030ef5;color:#fff;padding:18px;overflow:auto;font-family:Vazirmatn,sans-serif';
+              panel.innerHTML='<div style="max-width:460px;margin:9vh auto;background:#160b25;border:1px solid #9333ea;border-radius:22px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">حساب من</b><button id="lowping-account-close" style="background:#29153b;color:#fff;border:0;border-radius:10px;padding:8px 12px">بستن ✕</button></div><div id="lowping-login"><p style="color:#c4b5fd">برای ورود به حساب LOWPiNG نام کاربری و رمز را وارد کنید.</p><input id="lowping-user" autocomplete="username" placeholder="نام کاربری" style="box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border-radius:10px;background:#090516;color:white;border:1px solid #6d28d9"><input id="lowping-pass" type="password" autocomplete="current-password" placeholder="رمز عبور" style="box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border-radius:10px;background:#090516;color:white;border:1px solid #6d28d9"><button id="lowping-login-btn" style="width:100%;padding:13px;margin:8px 0;background:#6d28d9;color:white;border:0;border-radius:12px;font-weight:bold">ورود</button><div id="lowping-login-msg" style="color:#fb7185;font-size:13px"></div></div><div id="lowping-account-tools" style="display:none"><p style="color:#c4b5fd">کانفیگ WireGuard و DNS از پوشه account در ریشه پروژه خوانده می‌شوند. بازی‌های نصب‌شده را انتخاب کنید.</p><div id="lowping-games" style="max-height:180px;overflow:auto;border:1px solid #54327a;border-radius:12px;padding:8px;margin:8px 0"></div><button id="lowping-account-wg" style="width:100%;padding:13px;margin:8px 0;background:#6d28d9;color:white;border:0;border-radius:12px;font-weight:bold">اتصال WireGuard حساب</button><button id="lowping-account-dns" style="width:100%;padding:13px;margin:8px 0;background:#312044;color:white;border:1px solid #a855f7;border-radius:12px;font-weight:bold">اتصال DNS حساب</button><button id="lowping-account-stop" style="width:100%;padding:13px;margin:8px 0;background:#991b1b;color:white;border:0;border-radius:12px;font-weight:bold">قطع اتصال دستی</button><div id="lowping-account-status" style="margin-top:10px;color:#67e8f9;text-align:center">آماده اتصال</div><button id="lowping-account-logout" style="width:100%;padding:10px;margin-top:10px;background:#211631;color:#ddd;border:1px solid #6d28d9;border-radius:10px">خروج از حساب</button></div></div>';
               document.body.append(fab,panel);fab.onclick=()=>panel.style.display='block';
               panel.querySelector('#lowping-account-close').onclick=()=>panel.style.display='none';
-              panel.querySelector('#lowping-codm-wg').onclick=()=>window.NLBridge&&NLBridge.connectCodmWireGuard();
-              panel.querySelector('#lowping-codm-dns').onclick=()=>window.NLBridge&&NLBridge.connectCodmDns();
-              panel.querySelector('#lowping-codm-stop').onclick=()=>window.NLBridge&&NLBridge.disconnect();
+              const login=panel.querySelector('#lowping-login'),tools=panel.querySelector('#lowping-account-tools');
+              panel.querySelector('#lowping-login-btn').onclick=()=>{
+                const u=panel.querySelector('#lowping-user').value.trim(),p=panel.querySelector('#lowping-pass').value;
+                if(u==='koroush'&&p==='336690'){login.style.display='none';tools.style.display='block';loadGames();}
+                else panel.querySelector('#lowping-login-msg').textContent='نام کاربری یا رمز عبور اشتباه است.';
+              };
+              function loadGames(){
+                let data={games:[]};try{data=JSON.parse(NLBridge.listGames())}catch(e){}
+                const list=panel.querySelector('#lowping-games');list.innerHTML='';
+                (data.games||[]).forEach(g=>{const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:8px;padding:7px;border-bottom:1px solid #28193b';
+                  const cb=document.createElement('input');cb.type='checkbox';cb.checked=true;cb.value=g.packageName;cb.className='lowping-game-cb';
+                  const name=document.createElement('span');name.textContent=g.name;row.append(cb,name);list.append(row);});
+                if(!(data.games||[]).length)list.textContent='لیست بازی‌های نصب‌شده در دسترس نیست.';
+              }
+              function selectedApps(){return [...panel.querySelectorAll('.lowping-game-cb:checked')].map(x=>x.value)}
+              panel.querySelector('#lowping-account-wg').onclick=()=>NLBridge.connectAccountWireGuard(JSON.stringify(selectedApps()));
+              panel.querySelector('#lowping-account-dns').onclick=()=>NLBridge.connectAccountDns(JSON.stringify(selectedApps()));
+              panel.querySelector('#lowping-account-stop').onclick=()=>NLBridge.disconnect();
+              panel.querySelector('#lowping-account-logout').onclick=()=>{tools.style.display='none';login.style.display='block';panel.querySelector('#lowping-pass').value='';};
+              window.__lowpingAccountStatus=(s,m)=>{panel.querySelector('#lowping-account-status').textContent=(s==='connected'?'متصل: ':s==='error'?'خطا: ':'وضعیت: ')+m;};
             })();
         """.trimIndent()
         web.evaluateJavascript(js, null)
@@ -222,6 +271,12 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun disconnect() { Thread { busy = false; stopAll(); Core.emit("disconnected") }.start() }
+
+        @JavascriptInterface
+        fun connectAccountWireGuard(apps: String) { this@MainActivity.connectAccountWireGuard(apps) }
+
+        @JavascriptInterface
+        fun connectAccountDns(apps: String) { this@MainActivity.connectAccountDns(apps) }
 
         @JavascriptInterface fun ping(): Int = Core.ping
 
