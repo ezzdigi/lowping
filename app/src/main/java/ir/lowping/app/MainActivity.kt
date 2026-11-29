@@ -284,11 +284,11 @@ class MainActivity : AppCompatActivity() {
                 try{
                   if(NLBridge.requestGamingDataRefresh)NLBridge.requestGamingDataRefresh();
                   let rawData=null;
-                  for(let attempt=0;attempt<1;attempt++){
+                  for(let attempt=0;attempt<40;attempt++){
                     const raw=NLBridge.gamingData();
                     const parsed=JSON.parse(raw||'{}');
                     if(parsed.serversJson&&parsed.serversJson!=='{}'&&parsed.dnsJson&&parsed.dnsJson!=='{}'){rawData=parsed;break;}
-                    await wait(500);
+                    await wait(250);
                   }
                   if(!rawData)throw new Error('برنامه نتوانست فایل‌های servers.json و dns.json را دریافت کند');
                   const dn=JSON.parse(rawData.dnsJson||'{}'),sv=JSON.parse(rawData.serversJson||'{}');
