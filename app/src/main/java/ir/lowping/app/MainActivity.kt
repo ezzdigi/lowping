@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(v: WebView, url: String) {
                 if (Core.status == "connected") push("connected", "LOWPiNG")
                 web.postDelayed({ injectAccountPanel() }, 1200)
+                web.postDelayed({ injectGamingPanel() }, 1600)
             }
         }
         Core.onStatus = { s, m -> push(s, m) }
@@ -243,6 +244,41 @@ class MainActivity : AppCompatActivity() {
                 startXray(null, dns, apps, true, "LOWPiNG Account DNS")
             } catch (e: Throwable) { Core.emit("error", e.message ?: "اتصال DNS حساب ناموفق بود") }
         }.start()
+    }
+
+
+    private fun injectGamingPanel() {
+        val js = """
+          (function(){
+            if(document.getElementById('lowping-gaming-button'))return;
+            const button=document.createElement('button');button.id='lowping-gaming-button';button.textContent='DNS گیمینگ  |  کانفیگ گیمینگ';
+            button.style.cssText='position:fixed;z-index:99997;bottom:16px;left:50%;transform:translateX(-50%);background:linear-gradient(100deg,#6d28d9,#0891b2);color:white;border:1px solid #22d3ee;border-radius:14px;padding:12px 18px;font:900 13px Vazirmatn,sans-serif;box-shadow:0 0 20px #6d28d966;white-space:nowrap';
+            const panel=document.createElement('div');panel.id='lowping-gaming-panel';panel.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:radial-gradient(ellipse at top,#1a0b3d 0%,#05030f 70%);color:white;padding:16px;overflow:auto;font-family:Vazirmatn,sans-serif';
+            panel.innerHTML='<div style="max-width:480px;margin:auto;background:#10091d;border:1px solid #22d3ee55;border-radius:20px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px;color:#22d3ee">DNS گیمینگ و کانفیگ گیمینگ</b><button id="lp-game-close" style="background:#28143b;color:white;border:1px solid #a855f7;border-radius:10px;padding:8px">✕</button></div><label style="display:block;margin:14px 0 6px;color:#67e8f9">DNS گیمینگ</label><select id="lp-dns" style="width:100%;padding:12px;background:#090516;color:white;border:1px solid #0891b2;border-radius:10px"></select><label style="display:block;margin:14px 0 6px;color:#c084fc">کانفیگ گیمینگ / سرور</label><select id="lp-config" style="width:100%;padding:12px;background:#090516;color:white;border:1px solid #a855f7;border-radius:10px"></select><label style="display:block;margin:14px 0 6px;color:#c4b5fd">بازی‌ها (فقط موارد انتخابی از تونل)</label><div id="lp-games" style="max-height:160px;overflow:auto;border:1px solid #54327a;border-radius:10px;padding:8px"></div><button id="lp-connect" style="width:100%;padding:14px;margin:14px 0;background:linear-gradient(100deg,#6d28d9,#0891b2);color:white;border:0;border-radius:12px;font-weight:bold">اتصال DNS + سرور انتخاب‌شده</button><button id="lp-disconnect" style="width:100%;padding:12px;background:#991b1b;color:white;border:0;border-radius:12px">قطع اتصال دستی</button><div id="lp-message" style="text-align:center;color:#67e8f9;margin-top:12px">در حال بارگذاری فهرست‌ها...</div></div>';
+            document.body.append(button,panel);button.onclick=()=>panel.style.display='block';panel.querySelector('#lp-game-close').onclick=()=>panel.style.display='none';
+            panel.querySelector('#lp-disconnect').onclick=()=>NLBridge.disconnect();
+            try{
+              const raw=JSON.parse(NLBridge.gamingData()),servers=JSON.parse(raw.serversJson||'{}'),dnsData=JSON.parse(raw.dnsJson||'{}');
+              const dnsItems=dnsData.providers||dnsData.dns||[];const dnsSel=panel.querySelector('#lp-dns');
+              dnsItems.forEach(d=>{const o=document.createElement('option');o.value=JSON.stringify(d.dns||d.ips||[]);o.textContent=d.name||d.id;dnsSel.append(o)});
+              const configs=[...(servers.configs||[]).map(x=>({name:x.displayName||x.name,conf:x.conf})),...(servers.servers||[]).map(x=>({name:x.name,conf:x.conf,sourceUrl:x.sourceUrl}))].filter(x=>x.conf||x.sourceUrl);
+              const configSel=panel.querySelector('#lp-config');configs.forEach((x,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=x.name||('Config '+(i+1));configSel.append(o)});
+              let gameData={games:[]};try{gameData=JSON.parse(NLBridge.listGames())}catch(e){}
+              const gamesDiv=panel.querySelector('#lp-games');(gameData.games||[]).forEach(g=>{const l=document.createElement('label');l.style.cssText='display:flex;gap:8px;padding:6px;border-bottom:1px solid #27163a';const cb=document.createElement('input');cb.type='checkbox';cb.value=g.packageName;cb.checked=true;cb.className='lp-game-check';const t=document.createElement('span');t.textContent=g.name;l.append(cb,t);gamesDiv.append(l)});
+              if(!dnsItems.length)dnsSel.innerHTML='<option value="">DNS در دسترس نیست</option>';
+              if(!configs.length)configSel.innerHTML='<option value="">کانفیگ در دسترس نیست</option>';
+              panel.querySelector('#lp-message').textContent='DNS و کانفیگ را انتخاب کنید.';
+              panel.querySelector('#lp-connect').onclick=()=>{
+                const d=JSON.parse(dnsSel.value||'[]'),idx=Number(configSel.value),cfg=configs[idx];
+                if(!cfg){panel.querySelector('#lp-message').textContent='کانفیگ معتبر در فهرست نیست';return}
+                const games=[...panel.querySelectorAll('.lp-game-check:checked')].map(x=>x.value);
+                const payload={name:cfg.name||'Gaming Config',kind:cfg.conf?'wireguard':'server',conf:cfg.conf||'',sourceUrl:cfg.sourceUrl||'',selectedDns:d,games};
+                panel.querySelector('#lp-message').textContent='درخواست اتصال ارسال شد...';NLBridge.connect(JSON.stringify(payload));
+              };
+            }catch(e){panel.querySelector('#lp-message').textContent='بارگذاری فهرست‌ها ناموفق: '+String(e)}
+          })();
+        """.trimIndent()
+        web.evaluateJavascript(js, null)
     }
 
     private fun injectAccountPanel() {
