@@ -64,7 +64,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         Core.onStatus = { s, m -> push(s, m) }
-        refreshGamingDataAsync()\n        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+        refreshGamingDataAsync()
+        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
 
     override fun onDestroy() { Core.onStatus = null; super.onDestroy() }
