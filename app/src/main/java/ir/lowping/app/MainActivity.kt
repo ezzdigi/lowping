@@ -253,29 +253,52 @@ class MainActivity : AppCompatActivity() {
             if(document.getElementById('lowping-gaming-button'))return;
             const button=document.createElement('button');button.id='lowping-gaming-button';button.textContent='DNS گیمینگ  |  کانفیگ گیمینگ';
             button.style.cssText='position:fixed;z-index:99997;bottom:16px;left:50%;transform:translateX(-50%);background:linear-gradient(100deg,#6d28d9,#0891b2);color:white;border:1px solid #22d3ee;border-radius:14px;padding:12px 18px;font:900 13px Vazirmatn,sans-serif;box-shadow:0 0 20px #6d28d966;white-space:nowrap';
+            const cards=document.createElement('div');cards.id='lp-exclusive-home';cards.style.cssText='position:fixed;z-index:99996;bottom:72px;left:10px;right:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px';
+            cards.innerHTML='<button id="lp-exclusive-dns" disabled style="padding:12px 6px;border-radius:13px;border:1px solid #22d3ee;background:#141022;color:#777;font:800 12px Vazirmatn,sans-serif">DNS گیمینگ اختصاصی · خاموش</button><button id="lp-exclusive-config" disabled style="padding:12px 6px;border-radius:13px;border:1px solid #a855f7;background:#141022;color:#777;font:800 12px Vazirmatn,sans-serif">کانفیگ گیمینگ اختصاصی · خاموش</button>';
             const panel=document.createElement('div');panel.id='lowping-gaming-panel';panel.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:radial-gradient(ellipse at top,#1a0b3d 0%,#05030f 70%);color:white;padding:16px;overflow:auto;font-family:Vazirmatn,sans-serif';
-            panel.innerHTML='<div style="max-width:480px;margin:auto;background:#10091d;border:1px solid #22d3ee55;border-radius:20px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px;color:#22d3ee">DNS گیمینگ و کانفیگ گیمینگ</b><button id="lp-game-close" style="background:#28143b;color:white;border:1px solid #a855f7;border-radius:10px;padding:8px">✕</button></div><label style="display:block;margin:14px 0 6px;color:#67e8f9">DNS گیمینگ</label><select id="lp-dns" style="width:100%;padding:12px;background:#090516;color:white;border:1px solid #0891b2;border-radius:10px"></select><label style="display:block;margin:14px 0 6px;color:#c084fc">کانفیگ گیمینگ / سرور</label><select id="lp-config" style="width:100%;padding:12px;background:#090516;color:white;border:1px solid #a855f7;border-radius:10px"></select><label style="display:block;margin:14px 0 6px;color:#c4b5fd">بازی‌ها (فقط موارد انتخابی از تونل)</label><div id="lp-games" style="max-height:160px;overflow:auto;border:1px solid #54327a;border-radius:10px;padding:8px"></div><button id="lp-connect" style="width:100%;padding:14px;margin:14px 0;background:linear-gradient(100deg,#6d28d9,#0891b2);color:white;border:0;border-radius:12px;font-weight:bold">اتصال DNS + سرور انتخاب‌شده</button><button id="lp-disconnect" style="width:100%;padding:12px;background:#991b1b;color:white;border:0;border-radius:12px">قطع اتصال دستی</button><div id="lp-message" style="text-align:center;color:#67e8f9;margin-top:12px">در حال بارگذاری فهرست‌ها...</div></div>';
-            document.body.append(button,panel);button.onclick=()=>panel.style.display='block';panel.querySelector('#lp-game-close').onclick=()=>panel.style.display='none';
+            panel.innerHTML='<div style="max-width:480px;margin:auto;background:#10091d;border:1px solid #22d3ee55;border-radius:20px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px;color:#22d3ee">DNS گیمینگ و کانفیگ گیمینگ</b><button id="lp-game-close" style="background:#28143b;color:white;border:1px solid #a855f7;border-radius:10px;padding:8px">✕</button></div><button id="lp-refresh" style="width:100%;margin-top:12px;padding:10px;background:#102334;color:#67e8f9;border:1px solid #0891b2;border-radius:10px">به‌روزرسانی سرورها و DNS</button><label style="display:block;margin:14px 0 6px;color:#67e8f9">DNS گیمینگ</label><select id="lp-dns" style="width:100%;padding:12px;background:#090516;color:white;border:1px solid #0891b2;border-radius:10px"></select><label style="display:block;margin:14px 0 6px;color:#c084fc">کانفیگ گیمینگ / سرور</label><select id="lp-config" style="width:100%;padding:12px;background:#090516;color:white;border:1px solid #a855f7;border-radius:10px"></select><label style="display:block;margin:14px 0 6px;color:#c4b5fd">بازی‌ها (فقط موارد انتخابی از تونل)</label><div id="lp-games" style="max-height:160px;overflow:auto;border:1px solid #54327a;border-radius:10px;padding:8px"></div><button id="lp-connect" style="width:100%;padding:14px;margin:14px 0;background:linear-gradient(100deg,#6d28d9,#0891b2);color:white;border:0;border-radius:12px;font-weight:bold">اتصال DNS + سرور انتخاب‌شده</button><button id="lp-disconnect" style="width:100%;padding:12px;background:#991b1b;color:white;border:0;border-radius:12px">قطع اتصال دستی</button><div id="lp-message" style="text-align:center;color:#67e8f9;margin-top:12px">برای دریافت لیست دکمه به‌روزرسانی را بزنید.</div></div>';
+            document.body.append(cards,button,panel);
+            let exclusiveEnabled=false,mode='both',configs=[];
+            const dnsSel=panel.querySelector('#lp-dns'),configSel=panel.querySelector('#lp-config'),msg=panel.querySelector('#lp-message');
+            window.__lowpingEnableGaming=()=>{exclusiveEnabled=true;for(const b of cards.querySelectorAll('button')){b.disabled=false;b.style.color='#fff';b.style.background='linear-gradient(100deg,#6d28d9,#0891b2)';b.style.boxShadow='0 0 12px #6d28d955';b.textContent=b.id==='lp-exclusive-dns'?'DNS گیمینگ اختصاصی':'کانفیگ گیمینگ اختصاصی';}};
+            function openPanel(m){if(!exclusiveEnabled){msg.textContent='برای فعال‌سازی، ابتدا وارد حساب من شوید.';panel.style.display='block';return;}mode=m;panel.style.display='block';loadLists();}
+            cards.querySelector('#lp-exclusive-dns').onclick=()=>openPanel('dns');
+            cards.querySelector('#lp-exclusive-config').onclick=()=>openPanel('config');
+            button.onclick=()=>openPanel('both');
+            panel.querySelector('#lp-game-close').onclick=()=>panel.style.display='none';
             panel.querySelector('#lp-disconnect').onclick=()=>NLBridge.disconnect();
-            try{
-              const raw=JSON.parse(NLBridge.gamingData()),servers=JSON.parse(raw.serversJson||'{}'),dnsData=JSON.parse(raw.dnsJson||'{}');
-              const dnsItems=dnsData.providers||dnsData.dns||[];const dnsSel=panel.querySelector('#lp-dns');
-              dnsItems.forEach(d=>{const o=document.createElement('option');o.value=JSON.stringify(d.dns||d.ips||[]);o.textContent=d.name||d.id;dnsSel.append(o)});
-              const configs=[...(servers.configs||[]).map(x=>({name:x.displayName||x.name,conf:x.conf})),...(servers.servers||[]).map(x=>({name:x.name,conf:x.conf,sourceUrl:x.sourceUrl}))].filter(x=>x.conf||x.sourceUrl);
-              const configSel=panel.querySelector('#lp-config');configs.forEach((x,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=x.name||('Config '+(i+1));configSel.append(o)});
-              let gameData={games:[]};try{gameData=JSON.parse(NLBridge.listGames())}catch(e){}
-              const gamesDiv=panel.querySelector('#lp-games');(gameData.games||[]).forEach(g=>{const l=document.createElement('label');l.style.cssText='display:flex;gap:8px;padding:6px;border-bottom:1px solid #27163a';const cb=document.createElement('input');cb.type='checkbox';cb.value=g.packageName;cb.checked=true;cb.className='lp-game-check';const t=document.createElement('span');t.textContent=g.name;l.append(cb,t);gamesDiv.append(l)});
-              if(!dnsItems.length)dnsSel.innerHTML='<option value="">DNS در دسترس نیست</option>';
-              if(!configs.length)configSel.innerHTML='<option value="">کانفیگ در دسترس نیست</option>';
-              panel.querySelector('#lp-message').textContent='DNS و کانفیگ را انتخاب کنید.';
-              panel.querySelector('#lp-connect').onclick=()=>{
-                const d=JSON.parse(dnsSel.value||'[]'),idx=Number(configSel.value),cfg=configs[idx];
-                if(!cfg){panel.querySelector('#lp-message').textContent='کانفیگ معتبر در فهرست نیست';return}
-                const games=[...panel.querySelectorAll('.lp-game-check:checked')].map(x=>x.value);
-                const payload={name:cfg.name||'Gaming Config',kind:cfg.conf?'wireguard':'server',conf:cfg.conf||'',sourceUrl:cfg.sourceUrl||'',selectedDns:d,games};
-                panel.querySelector('#lp-message').textContent='درخواست اتصال ارسال شد...';NLBridge.connect(JSON.stringify(payload));
-              };
-            }catch(e){panel.querySelector('#lp-message').textContent='بارگذاری فهرست‌ها ناموفق: '+String(e)}
+            panel.querySelector('#lp-refresh').onclick=loadLists;
+            function loadLists(){
+              const oldDns=dnsSel.value,oldConfig=configSel.value;
+              msg.textContent='در حال دریافت فهرست تازه از GitHub...';
+              try{
+                const raw=JSON.parse(NLBridge.gamingData()),servers=JSON.parse(raw.serversJson||'{}'),dnsData=JSON.parse(raw.dnsJson||'{}');
+                const dnsItems=dnsData.providers||dnsData.dns||[];
+                configs=[...(servers.configs||[]).map(x=>({name:x.displayName||x.name,conf:x.conf,sourceUrl:x.sourceUrl})),...(servers.servers||[]).filter(x=>x.enabled!==false).map(x=>({name:x.name,conf:x.conf,sourceUrl:x.sourceUrl}))].filter(x=>x.conf||x.sourceUrl);
+                dnsSel.innerHTML='';configSel.innerHTML='';
+                dnsItems.forEach(d=>{const o=document.createElement('option');o.value=JSON.stringify(d.dns||d.ips||[]);o.textContent=d.name||d.id||'DNS';dnsSel.append(o)});
+                configs.forEach((x,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=x.name||('Config '+(i+1));configSel.append(o)});
+                if(oldDns&&[...dnsSel.options].some(o=>o.value===oldDns))dnsSel.value=oldDns;
+                if(oldConfig&&configs[Number(oldConfig)])configSel.value=oldConfig;
+                if(!dnsItems.length)dnsSel.innerHTML='<option value="">DNS در دسترس نیست</option>';
+                if(!configs.length)configSel.innerHTML='<option value="">کانفیگ در دسترس نیست</option>';
+                msg.textContent='دریافت موفق: '+dnsItems.length+' DNS و '+configs.length+' کانفیگ/سرور';
+              }catch(e){msg.textContent='دریافت فهرست ناموفق: '+String(e);}
+            }
+            let gameData={games:[]};try{gameData=JSON.parse(NLBridge.listGames())}catch(e){}
+            const gamesDiv=panel.querySelector('#lp-games');(gameData.games||[]).forEach(g=>{const l=document.createElement('label');l.style.cssText='display:flex;gap:8px;padding:6px;border-bottom:1px solid #27163a';const cb=document.createElement('input');cb.type='checkbox';cb.value=g.packageName;cb.checked=true;cb.className='lp-game-check';const t=document.createElement('span');t.textContent=g.name;l.append(cb,t);gamesDiv.append(l)});
+            panel.querySelector('#lp-connect').onclick=()=>{
+              if(!exclusiveEnabled){msg.textContent='برای اتصال، ابتدا وارد حساب من شوید.';return;}
+              const d=JSON.parse(dnsSel.value||'[]'),idx=Number(configSel.value),cfg=configs[idx];
+              if(mode==='dns'&&!dnsSel.value){msg.textContent='DNS را انتخاب کنید';return;}
+              if(mode==='config'&&!cfg){msg.textContent='کانفیگ را انتخاب کنید';return;}
+              if(mode==='dns'){const payload={name:'DNS گیمینگ اختصاصی',kind:'dns',dns:{name:'DNS گیمینگ اختصاصی',dns:d},selectedDns:d,games:[...panel.querySelectorAll('.lp-game-check:checked')].map(x=>x.value)};msg.textContent='درخواست اتصال DNS...';NLBridge.connect(JSON.stringify(payload));return;}
+              if(mode==='config'){const payload={name:cfg.name||'کانفیگ گیمینگ اختصاصی',kind:cfg.conf?'wireguard':'server',conf:cfg.conf||'',sourceUrl:cfg.sourceUrl||'',games:[...panel.querySelectorAll('.lp-game-check:checked')].map(x=>x.value)};msg.textContent='درخواست اتصال کانفیگ...';NLBridge.connect(JSON.stringify(payload));return;}
+              if(!cfg){msg.textContent='کانفیگ معتبر در فهرست نیست';return}
+              const payload={name:cfg.name||'Gaming Config',kind:cfg.conf?'wireguard':'server',conf:cfg.conf||'',sourceUrl:cfg.sourceUrl||'',selectedDns:d,games:[...panel.querySelectorAll('.lp-game-check:checked')].map(x=>x.value)};
+              msg.textContent='درخواست اتصال ارسال شد...';NLBridge.connect(JSON.stringify(payload));
+            };
+            loadLists();
           })();
         """.trimIndent()
         web.evaluateJavascript(js, null)
@@ -296,7 +319,7 @@ fab.onclick=()=>panel.style.display='block';
               const login=panel.querySelector('#lowping-login'),tools=panel.querySelector('#lowping-account-tools');
               panel.querySelector('#lowping-login-btn').onclick=()=>{
                 const u=panel.querySelector('#lowping-user').value.trim(),p=panel.querySelector('#lowping-pass').value;
-                if(u==='koroush'&&p==='336690'){login.style.display='none';tools.style.display='block';const wt=panel.querySelector('#lowping-account-wg-tab'),dt=panel.querySelector('#lowping-account-dns-tab'),go=panel.querySelector('#lowping-account-connect');let mode='wg';function paint(){wt.disabled=false;dt.disabled=false;wt.style.background=mode==='wg'?'#6d28d9':'#20132e';dt.style.background=mode==='dns'?'#6d28d9':'#20132e';wt.style.color=dt.style.color='#fff';go.textContent=mode==='wg'?'اتصال کانفیگ اختصاصی':'اتصال DNS اختصاصی';}wt.onclick=()=>{mode='wg';paint()};dt.onclick=()=>{mode='dns';paint()};go.onclick=()=>{const apps=JSON.stringify(selectedApps());if(mode==='wg')NLBridge.connectAccountWireGuard(apps);else NLBridge.connectAccountDns(apps)};paint();loadGames();}
+                if(u==='koroush'&&p==='336690'){login.style.display='none';tools.style.display='block';window.__lowpingEnableGaming&&window.__lowpingEnableGaming();const wt=panel.querySelector('#lowping-account-wg-tab'),dt=panel.querySelector('#lowping-account-dns-tab'),go=panel.querySelector('#lowping-account-connect');let mode='wg';function paint(){wt.disabled=false;dt.disabled=false;wt.style.background=mode==='wg'?'#6d28d9':'#20132e';dt.style.background=mode==='dns'?'#6d28d9':'#20132e';wt.style.color=dt.style.color='#fff';go.textContent=mode==='wg'?'اتصال کانفیگ اختصاصی':'اتصال DNS اختصاصی';}wt.onclick=()=>{mode='wg';paint()};dt.onclick=()=>{mode='dns';paint()};go.onclick=()=>{const apps=JSON.stringify(selectedApps());if(mode==='wg')NLBridge.connectAccountWireGuard(apps);else NLBridge.connectAccountDns(apps)};paint();loadGames();}
                 else panel.querySelector('#lowping-login-msg').textContent='نام کاربری یا رمز عبور اشتباه است.';
               };
               function loadGames(){
