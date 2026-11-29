@@ -55,7 +55,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(v: WebView, url: String) {
-                if (Core.status == "connected") push("connected", "LOWPiNG")
+                if (Core.status == "connected") push("connected", "LOWPiNG")\n                injectAccountPanel()
             }
         }
         Core.onStatus = { s, m -> push(s, m) }
@@ -155,7 +155,62 @@ class MainActivity : AppCompatActivity() {
         busy = false
     }
 
-    inner class Bridge {
+
+    private fun connectCodmWireGuard() {
+        Thread {
+            try {
+                if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
+                stopAll()
+                val url = "https://raw.githubusercontent.com/ezzdigi/lowping/main/configs/codm/wireguard/server-01.conf"
+                val config = Core.fetch(url)
+                if (!config.contains("[Interface]", true) || !config.contains("[Peer]", true) ||
+                    config.contains("CLIENT_PRIVATE_KEY") || config.contains("SERVER_PUBLIC_KEY") ||
+                    config.contains("SERVER_IP")) {
+                    Core.emit("error", "کانفیگ CODM هنوز نمونه است؛ فایل server-01.conf را با کانفیگ واقعی WireGuard جایگزین کن")
+                    return@Thread
+                }
+                WgController.up(this, config, listOf("com.activision.callofduty.shooter"))
+                Core.emit("connected", "CODM WireGuard")
+                Core.startPing("1.1.1.1", 443)
+            } catch (e: Throwable) {
+                Core.emit("error", e.message ?: "اتصال WireGuard کالاف ناموفق بود")
+            }
+        }.start()
+    }
+
+    private fun connectCodmDns() {
+        Thread {
+            try {
+                if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
+                stopAll()
+                val url = "https://raw.githubusercontent.com/ezzdigi/lowping/main/configs/codm/dns.json"
+                val dns = Core.ips(Core.fetch(url))
+                if (dns.isEmpty()) { Core.emit("error", "DNS معتبر در configs/codm/dns.json پیدا نشد"); return@Thread }
+                startXray(null, dns, listOf("com.activision.callofduty.shooter"), true, "CODM DNS")
+            } catch (e: Throwable) {
+                Core.emit("error", e.message ?: "اتصال DNS کالاف ناموفق بود")
+            }
+        }.start()
+    }
+
+    private fun injectAccountPanel() {
+        val js = """
+            (function(){
+              if(document.getElementById('lowping-account-fab')) return;
+              const fab=document.createElement('button'); fab.id='lowping-account-fab';
+              fab.textContent='حساب من'; fab.style.cssText='position:fixed;z-index:99998;bottom:24px;left:18px;border:1px solid #a855f7;background:#190b2b;color:#fff;padding:12px 18px;border-radius:16px;font:700 14px Vazirmatn,sans-serif;box-shadow:0 0 18px #9333ea66';
+              const panel=document.createElement('div');panel.id='lowping-account-panel';panel.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:#07030eeF;color:#fff;padding:22px;overflow:auto;font-family:Vazirmatn,sans-serif';
+              panel.innerHTML='<div style="max-width:440px;margin:12vh auto;background:#160b25;border:1px solid #9333ea;border-radius:22px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">حساب من</b><button id="lowping-account-close" style="background:#29153b;color:#fff;border:0;border-radius:10px;padding:8px 12px">بستن ✕</button></div><p style="color:#c4b5fd">تنظیم اتصال اختصاصی کالاف دیوتی موبایل</p><button id="lowping-codm-wg" style="width:100%;padding:13px;margin:8px 0;background:#6d28d9;color:white;border:0;border-radius:12px;font-weight:bold">اتصال CODM با WireGuard</button><button id="lowping-codm-dns" style="width:100%;padding:13px;margin:8px 0;background:#312044;color:white;border:1px solid #a855f7;border-radius:12px;font-weight:bold">اتصال CODM با DNS</button><button id="lowping-codm-stop" style="width:100%;padding:13px;margin:8px 0;background:#991b1b;color:white;border:0;border-radius:12px;font-weight:bold">قطع اتصال (دستی)</button><p style="font-size:12px;color:#b6a4c8;line-height:1.8">کانفیگ WireGuard: configs/codm/wireguard/server-01.conf<br>DNS: configs/codm/dns.json<br>برای استفاده، کانفیگ سرور خودت را جایگزین فایل نمونه کن. کلید خصوصی را در مخزن عمومی قرار نده.</p></div>';
+              document.body.append(fab,panel);fab.onclick=()=>panel.style.display='block';
+              panel.querySelector('#lowping-account-close').onclick=()=>panel.style.display='none';
+              panel.querySelector('#lowping-codm-wg').onclick=()=>window.NLBridge&&NLBridge.connectCodmWireGuard();
+              panel.querySelector('#lowping-codm-dns').onclick=()=>window.NLBridge&&NLBridge.connectCodmDns();
+              panel.querySelector('#lowping-codm-stop').onclick=()=>window.NLBridge&&NLBridge.disconnect();
+            })();
+        """.trimIndent()
+        web.evaluateJavascript(js, null)
+    }
+\n    inner class Bridge {
         @JavascriptInterface
         fun connect(json: String) {
             if (busy) return
