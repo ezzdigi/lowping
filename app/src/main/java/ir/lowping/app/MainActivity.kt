@@ -115,7 +115,7 @@ class MainActivity : AppCompatActivity() {
             when (p.optString("kind")) {
                 "dns" -> { val d = p.getJSONObject("dns"); dns = Core.ips(d.toString()); title = "DNS " + d.optString("name") }
                 "server" -> { links = Core.links(Core.fetch(p.getString("sourceUrl"))) }
-                "wireguard" -> { wg = Core.fetch(p.getString("sourceUrl")); title = p.optString("name", "WireGuard") }
+                "wireguard" -> { wg = p.optString("conf").takeIf { it.isNotBlank() } ?: Core.fetch(p.getString("sourceUrl")); title = p.optString("name", "WireGuard") }
                 "sub" -> {
                     val u = p.getJSONArray("urls")
                     links = List(u.length()) { u.getString(it) }.flatMap { try { Core.links(Core.fetch(it)) } catch (e: Exception) { emptyList() } }
