@@ -55,7 +55,8 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(v: WebView, url: String) {
-                if (Core.status == "connected") push("connected", "LOWPiNG")\n                injectAccountPanel()
+                if (Core.status == "connected") push("connected", "LOWPiNG")
+                injectAccountPanel()
             }
         }
         Core.onStatus = { s, m -> push(s, m) }
@@ -210,7 +211,8 @@ class MainActivity : AppCompatActivity() {
         """.trimIndent()
         web.evaluateJavascript(js, null)
     }
-\n    inner class Bridge {
+
+    inner class Bridge {
         @JavascriptInterface
         fun connect(json: String) {
             if (busy) return
