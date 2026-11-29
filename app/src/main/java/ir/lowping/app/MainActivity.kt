@@ -25,7 +25,8 @@ import java.util.concurrent.TimeUnit
 class MainActivity : AppCompatActivity() {
     @Volatile private var cachedServersJson: String = "{}"
     @Volatile private var cachedDnsJson: String = "{}"
-    private fun refreshGamingDataAsync() { Thread { try { cachedServersJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_:Exception) {}; try { cachedDnsJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_:Exception) {} }.apply { isDaemon=true }.start() }
+    @Volatile private var gamingDataLoading = false
+    private fun refreshGamingDataAsync() { if (gamingDataLoading) return; gamingDataLoading=true; Thread { try { cachedServersJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_:Exception) {}; try { cachedDnsJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_:Exception) {}; gamingDataLoading=false }.apply { isDaemon=true }.start() }
     private lateinit var web: WebView
     private var vpnLatch: CountDownLatch? = null
     @Volatile private var vpnGranted = false
@@ -319,8 +320,10 @@ class MainActivity : AppCompatActivity() {
 
     inner class Bridge {
         @JavascriptInterface
+        fun requestGamingDataRefresh() { refreshGamingDataAsync() }
+
+        @JavascriptInterface
         fun gamingData(): String {
-            refreshGamingDataAsync()
             return JSONObject().put("serversJson", cachedServersJson).put("dnsJson", cachedDnsJson).toString()
         }
 
