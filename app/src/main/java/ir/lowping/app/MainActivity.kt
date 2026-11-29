@@ -283,21 +283,17 @@ class MainActivity : AppCompatActivity() {
               async function load(){
                 status.textContent='در حال دریافت فهرست...';dsel.innerHTML='';csel.innerHTML='';
                 try{
-                  if(NLBridge.requestGamingDataRefresh)NLBridge.requestGamingDataRefresh();
-                  let rawData={},attempt=0;
-                  while(attempt++<12){
-                    try{rawData=JSON.parse(NLBridge.gamingData()||'{}')}catch(e){rawData={}}
-                    let dn={},sv={};try{dn=JSON.parse(rawData.dnsJson||'{}')}catch(e){}try{sv=JSON.parse(rawData.serversJson||'{}')}catch(e){}
-                    dnsItems=(dn.providers||dn.dns||[]).filter(x=>x&&x.name&&(x.dns||x.ips));
-                    const merged=[...(sv.configs||[]),...(sv.servers||[])].filter(x=>x&&x.enabled!==false);
-                    const seen=new Set();cfgItems=merged.filter(x=>{const key=x.conf||x.sourceUrl||x.id||x.name;if(!key||seen.has(key))return false;seen.add(key);return !!(x.conf||x.sourceUrl)});
-                    if(dnsItems.length&&cfgItems.length)break;
-                    await wait(350);
-                  }
+                  status.textContent='در حال دریافت مستقیم فهرست از GitHub...';
+                  let rawData={};
+                  try{rawData=JSON.parse((NLBridge.fetchGamingDataFresh&&NLBridge.fetchGamingDataFresh())||NLBridge.gamingData()||'{}')}catch(e){rawData={}}
+                  let dn={},sv={};try{dn=JSON.parse(rawData.dnsJson||'{}')}catch(e){}try{sv=JSON.parse(rawData.serversJson||'{}')}catch(e){}
+                  dnsItems=(dn.providers||dn.dns||[]).filter(x=>x&&x.name&&(x.dns||x.ips));
+                  const merged=[...(sv.configs||[]),...(sv.servers||[])].filter(x=>x&&x.enabled!==false);
+                  const seen=new Set();cfgItems=merged.filter(x=>{const key=x.conf||x.sourceUrl||x.id||x.name;if(!key||seen.has(key))return false;seen.add(key);return !!(x.conf||x.sourceUrl)});
                   dnsItems.forEach(x=>{const o=document.createElement('option');o.value=JSON.stringify(x.dns||x.ips||[]);o.textContent=x.name||x.id||'DNS';dsel.append(o)});
                   cfgItems.forEach((x,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=x.displayName||x.name||('سرور '+(i+1));csel.append(o)});
                   status.textContent='فهرست دریافت شد: '+dnsItems.length+' DNS و '+cfgItems.length+' سرور/کانفیگ';
-                  if(!dnsItems.length||!cfgItems.length)status.textContent+=' (یکی از فهرست‌ها خالی است؛ اتصال شبکه/GitHub را بررسی کن)';
+                  if(!dnsItems.length||!cfgItems.length)status.textContent+=' (دریافت انجام شد اما داده معتبر خالی است)';
                 }catch(e){status.textContent='دریافت ناموفق: '+String(e&&e.message||e);}
               }
                             modal.querySelector('#lp-exclusive-connect').onclick=()=>{
@@ -333,6 +329,13 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun refreshGamingDataNow(): String {
+            try { cachedServersJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_: Exception) {}
+            try { cachedDnsJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_: Exception) {}
+            return JSONObject().put("serversJson", cachedServersJson).put("dnsJson", cachedDnsJson).toString()
+        }
+
+        @JavascriptInterface
+        fun fetchGamingDataFresh(): String {
             try { cachedServersJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_: Exception) {}
             try { cachedDnsJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_: Exception) {}
             return JSONObject().put("serversJson", cachedServersJson).put("dnsJson", cachedDnsJson).toString()
