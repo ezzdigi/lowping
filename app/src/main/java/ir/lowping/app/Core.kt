@@ -54,6 +54,19 @@ object Core {
         } finally { c.disconnect() }
     }
 
+
+    /** مثل fetch ولی تاریخ سرور (ms) را هم برمی‌گرداند؛ برای چک انقضای اشتراک */
+    fun fetchWithDate(url: String): Pair<String, Long> {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 15000; c.useCaches = false
+        c.setRequestProperty("User-Agent", "LOWPiNG/1.0")
+        try {
+            if (c.responseCode !in 200..299) throw RuntimeException("HTTP ${c.responseCode}")
+            val body = c.inputStream.bufferedReader().readText()
+            return body to c.date
+        } finally { c.disconnect() }
+    }
+
     private val linkRe = Regex("^(vless|vmess|trojan|ss)://", RegexOption.IGNORE_CASE)
 
     /** لینک‌های v2ray را از متن یا اشتراک (base64) بیرون می‌کشد */
