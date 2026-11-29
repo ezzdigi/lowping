@@ -46,7 +46,7 @@
       "region": "WireGuard · Free",
       "enabled": true,
       "protocol": "wireguard",
-      "sourceUrl": "https://raw.githubusercontent.com/ezzdigi/lowping/main/servers/free/JETSV.conf"
+      "sourceUrl": "https://raw.githubusercontent.com/ezzdigi/lowping/main/account/JETSV.conf"
     }
   ]
 }
