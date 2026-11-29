@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity() {
             Core.startPing(best.ip, best.port)
             startXray(best.outbound, listOf("1.1.1.1", "8.8.8.8"), games, false, if (title == "LOWPiNG") best.name else title)
         } catch (e: Throwable) {
-            fail(e.message ?: "خطای ناشناخته")
+            fail("${e.javaClass.simpleName}: ${e.message ?: e.cause?.message ?: "بدون جزئیات خطا"}")
         }
     }
 
