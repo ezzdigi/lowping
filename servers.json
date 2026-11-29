@@ -46,7 +46,8 @@
       "region": "WireGuard · Free",
       "enabled": true,
       "protocol": "wireguard",
-      "sourceUrl": "https://raw.githubusercontent.com/ezzdigi/lowping/main/account/JETSV.conf"
+      "sourceUrl": "https://raw.githubusercontent.com/ezzdigi/lowping/main/servers/free/JETSV.conf",
+      "conf": "[Interface]\nAddress = 136.228.8.35/32\nDNS = 213.188.192.1, 1.1.1.1\nMTU = 1200\nPrivateKey = WLh7CiZ1slBeKLfnAqEkYhvIFP2JbFQP5EgF7P6E2k0=\n\n[Peer]\nAllowedIPs = 54.77.206.41/32\nPersistentKeepalive = 25\nPublicKey = NQ091wE6Qn6T+mGdGgS2cE64pISymljOUhrxZ79qpBM=\n"
     }
   ]
 }
