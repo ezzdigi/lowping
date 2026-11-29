@@ -203,7 +203,7 @@ class MainActivity : AppCompatActivity() {
                 var config = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/account/wireguard.conf")
                 val accountDns = Core.ips(Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/account/dns.json"))
                 if (accountDns.isNotEmpty() && !config.lines().any { it.trim().startsWith("DNS", true) && it.contains("=") }) {
-                    config = config.replaceFirst("[Interface]", "[Interface]\\nDNS = " + accountDns.joinToString(", "))
+                    config = config.replaceFirst("[Interface]", "[Interface]\nDNS = " + accountDns.joinToString(", "))
                 }
                 if (!config.contains("[Interface]", true) || !config.contains("[Peer]", true) || config.contains("REPLACE_")) {
                     Core.emit("error", "فایل account/wireguard.conf نمونه است؛ کانفیگ واقعی WireGuard را جایگزین کنید")
