@@ -16,3 +16,7 @@
 
 ## نکته
 هسته Xray (`libv2ray.aar`) هنگام build از ریلیزهای 2dust/AndroidLibXrayLite دانلود می‌شود (LGPL-3.0).
+
+## فرمت فایل‌های DNS و سرورها
+
+قالب‌های آماده برای افزودن DNS و سرور جدید در [CONFIG_FORMATS.md](CONFIG_FORMATS.md) قرار دارد.
