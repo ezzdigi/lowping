@@ -23,6 +23,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
+    @Volatile private var cachedServersJson: String = "{}"
+    @Volatile private var cachedDnsJson: String = "{}"
+    private fun refreshGamingDataAsync() { Thread { try { cachedServersJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_:Exception) {}; try { cachedDnsJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_:Exception) {} }.apply { isDaemon=true }.start() }
     private lateinit var web: WebView
     private var vpnLatch: CountDownLatch? = null
     @Volatile private var vpnGranted = false
@@ -61,7 +64,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         Core.onStatus = { s, m -> push(s, m) }
-        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+        refreshGamingDataAsync()\n        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
 
     override fun onDestroy() { Core.onStatus = null; super.onDestroy() }
@@ -272,7 +275,7 @@ class MainActivity : AppCompatActivity() {
               wrap.querySelector('#lp-exclusive-dns').onclick=()=>open('dns');wrap.querySelector('#lp-exclusive-config').onclick=()=>open('config');
               modal.querySelector('#lp-exclusive-close').onclick=()=>modal.style.display='none';
               modal.querySelector('#lp-exclusive-disconnect').onclick=()=>NLBridge.disconnect();
-              refresh.onclick=()=>{try{window.__lpRefreshServerList&&window.__lpRefreshServerList();}catch(e){}load();};
+              refresh.onclick=()=>{refresh.textContent='⟳ در حال به‌روزرسانی...';try{window.__lpRefreshServerList&&window.__lpRefreshServerList();}catch(e){}load();setTimeout(()=>{refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';load();},1200);};
               function load(){
                 status.textContent='در حال دریافت فهرست تازه از GitHub...';
                 try{
@@ -316,9 +319,8 @@ class MainActivity : AppCompatActivity() {
     inner class Bridge {
         @JavascriptInterface
         fun gamingData(): String {
-            val servers = try { Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_: Exception) { "{}" }
-            val dns = try { Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_: Exception) { "{}" }
-            return JSONObject().put("serversJson", servers).put("dnsJson", dns).toString()
+            refreshGamingDataAsync()
+            return JSONObject().put("serversJson", cachedServersJson).put("dnsJson", cachedDnsJson).toString()
         }
 
         @JavascriptInterface
