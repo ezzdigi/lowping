@@ -1,0 +1,39 @@
+package ir.lowping.app
+
+import android.content.Context
+import com.wireguard.android.backend.GoBackend
+import com.wireguard.android.backend.Tunnel
+import com.wireguard.config.Config
+import java.io.ByteArrayInputStream
+
+object WgController {
+    private var backend: GoBackend? = null
+    @Volatile var active = false
+
+    private val tunnel = object : Tunnel {
+        override fun getName() = "lowping"
+        override fun onStateChange(newState: Tunnel.State) {}
+    }
+
+    fun up(ctx: Context, conf: String, apps: List<String>) {
+        val b = backend ?: GoBackend(ctx.applicationContext).also { backend = it }
+        val hasDns = conf.lines().any { it.trim().startsWith("DNS", true) && it.contains("=") }
+        val out = ArrayList<String>()
+        for (ln in conf.lines()) {
+            out.add(ln)
+            if (ln.trim().equals("[Interface]", true)) {
+                if (!hasDns) out.add("DNS = 1.1.1.1, 8.8.8.8")
+                if (apps.isNotEmpty()) out.add("IncludedApplications = " + apps.joinToString(", "))
+            }
+        }
+        val cfg = Config.parse(ByteArrayInputStream(out.joinToString("\n").toByteArray()))
+        b.setState(tunnel, Tunnel.State.UP, cfg)
+        active = true
+    }
+
+    fun down() {
+        if (!active) return
+        try { backend?.setState(tunnel, Tunnel.State.DOWN, null) } catch (_: Exception) {}
+        active = false
+    }
+}

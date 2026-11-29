@@ -1,0 +1,75 @@
+package ir.lowping.app
+
+import android.content.Intent
+import android.net.VpnService
+import android.os.ParcelFileDescriptor
+import libv2ray.CoreCallbackHandler
+import libv2ray.CoreController
+import libv2ray.Libv2ray
+
+class XrayVpnService : VpnService() {
+    companion object {
+        @Volatile var instance: XrayVpnService? = null
+    }
+
+    private var pfd: ParcelFileDescriptor? = null
+    private var controller: CoreController? = null
+
+    override fun onCreate() { super.onCreate(); instance = this }
+    override fun onDestroy() { instance = null; cleanup(); super.onDestroy() }
+    override fun onRevoke() { stopVpn() }
+
+    override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
+        if (i == null || i.getBooleanExtra("stop", false)) { stopVpn(); return START_NOT_STICKY }
+        val cfg = i.getStringExtra("config") ?: return START_NOT_STICKY
+        val dns = i.getStringArrayListExtra("dns") ?: arrayListOf("1.1.1.1")
+        val apps = i.getStringArrayListExtra("apps") ?: arrayListOf()
+        val dnsOnly = i.getBooleanExtra("dnsOnly", false)
+        val name = i.getStringExtra("name") ?: "LOWPiNG"
+        Thread { startVpn(cfg, dns, apps, dnsOnly, name) }.start()
+        return START_NOT_STICKY
+    }
+
+    private fun startVpn(cfg: String, dns: List<String>, apps: List<String>, dnsOnly: Boolean, name: String) {
+        try {
+            val b = Builder().setSession("LOWPiNG").setMtu(1500).addAddress("10.88.0.2", 30)
+            dns.forEach { try { b.addDnsServer(it) } catch (_: Exception) {} }
+            if (dnsOnly) dns.filter { !it.contains(':') }.forEach { b.addRoute(it, 32) }
+            else b.addRoute("0.0.0.0", 0)
+            // حالت گیم: فقط بازی‌های انتخاب‌شده؛ در غیر این‌صورت همه به‌جز خود اپ (تا حلقه نشود)
+            var added = 0
+            apps.forEach { try { b.addAllowedApplication(it); added++ } catch (_: Exception) {} }
+            if (added == 0) b.addDisallowedApplication(packageName)
+
+            val fd = b.establish() ?: throw IllegalStateException("ساخت تونل VPN ناموفق بود")
+            pfd = fd
+
+            Libv2ray.initCoreEnv(filesDir.absolutePath, "lowping")
+            val c = Libv2ray.newCoreController(object : CoreCallbackHandler {
+                override fun startup(): Long = 0
+                override fun shutdown(): Long = 0
+                override fun onEmitStatus(l: Long, s: String?): Long = 0
+            })
+            c.startLoop(cfg, fd.fd)
+            controller = c
+            Core.emit("connected", name)
+        } catch (e: Throwable) {
+            cleanup()
+            Core.emit("error", e.message ?: "خطا در راه‌اندازی هسته")
+            stopSelf()
+        }
+    }
+
+    fun stopVpn() {
+        cleanup()
+        Core.emit("disconnected")
+        stopSelf()
+    }
+
+    private fun cleanup() {
+        try { controller?.stopLoop() } catch (_: Throwable) {}
+        controller = null
+        try { pfd?.close() } catch (_: Throwable) {}
+        pfd = null
+    }
+}
