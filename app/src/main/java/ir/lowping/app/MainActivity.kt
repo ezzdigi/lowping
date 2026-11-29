@@ -110,6 +110,7 @@ class MainActivity : AppCompatActivity() {
             stopAll()
             val games = p.optJSONArray("games")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
             var links: List<String> = emptyList(); var dns: List<String> = emptyList(); var wg: String? = null
+            val selectedDns = p.optJSONArray("selectedDns")?.let { a -> List(a.length()) { a.getString(it) }.filter { it.isNotBlank() } } ?: emptyList()
             var title = p.optString("name", "LOWPiNG")
 
             when (p.optString("kind")) {
@@ -131,12 +132,26 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            if (selectedDns.isNotEmpty()) dns = selectedDns
             if (wg != null) {
-                WgController.up(this, wg, games)
+                var config = wg!!
+                if (dns.isNotEmpty()) {
+                    val dnsLine = "DNS = " + dns.joinToString(", ")
+                    val ifaceStart = config.indexOf("[Interface]", ignoreCase = true)
+                    if (ifaceStart >= 0) {
+                        val peerStart = config.indexOf("[Peer]", ifaceStart, ignoreCase = true).let { if (it < 0) config.length else it
+                        val iface = config.substring(ifaceStart, peerStart)
+                        val updatedIface = if (iface.lines().any { it.trim().startsWith("DNS", true) && it.contains("=") }) {
+                            iface.replace(Regex("(?im)^\\s*DNS\\s*=.*$"), dnsLine)
+                        } else iface.trimEnd() + "\n" + dnsLine + "\n"
+                        config = config.substring(0, ifaceStart) + updatedIface + config.substring(peerStart)
+                    }
+                }
+                WgController.up(this, config, games)
                 Core.emit("connected", title); Core.startPing("1.1.1.1", 443); busy = false; return
             }
             if (links.isEmpty()) {
-                if (dns.isEmpty()) return fail("کانفیگ یا DNS معتبری پیدا نشد")
+                if (dns.isEmpty()) return fail("کانفیگ یا DNS معتبر پیدا نشد")
                 startXray(null, dns, games, true, title); return
             }
             val best = pickBest(links) ?: return fail("هیچ کانفیگ سالمی پیدا نشد؛ لینک دیگری امتحان کن")
@@ -268,6 +283,13 @@ fab.onclick=()=>panel.style.display='block';
     }
 
     inner class Bridge {
+        @JavascriptInterface
+        fun gamingData(): String {
+            val servers = try { Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_: Exception) { "{}" }
+            val dns = try { Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_: Exception) { "{}" }
+            return JSONObject().put("serversJson", servers).put("dnsJson", dns).toString()
+        }
+
         @JavascriptInterface
         fun connect(json: String) {
             if (busy) return
