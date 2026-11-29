@@ -282,16 +282,11 @@ class MainActivity : AppCompatActivity() {
               async function load(){
                 status.textContent='در حال دریافت فهرست از برنامه...';dsel.innerHTML='';csel.innerHTML='';
                 try{
-                  if(NLBridge.requestGamingDataRefresh)NLBridge.requestGamingDataRefresh();
-                  let rawData=null;
-                  for(let attempt=0;attempt<8;attempt++){
-                    const raw=NLBridge.gamingData();
-                    const parsed=JSON.parse(raw||'{}');
-                    if(parsed.serversJson&&parsed.serversJson!=='{}'&&parsed.dnsJson&&parsed.dnsJson!=='{}'){rawData=parsed;break;}
-                    await wait(250);
-                  }
-                  if(!rawData)throw new Error('برنامه نتوانست فایل‌های servers.json و dns.json را دریافت کند');
-                  const dn=JSON.parse(rawData.dnsJson||'{}'),sv=JSON.parse(rawData.serversJson||'{}');
+                  const raw=NLBridge.refreshGamingDataNow?NLBridge.refreshGamingDataNow():NLBridge.gamingData();
+                  const rawData=JSON.parse(raw||'{}');
+                  let dn={},sv={};
+                  try{dn=JSON.parse(rawData.dnsJson||'{}')}catch(e){dn={}}
+                  try{sv=JSON.parse(rawData.serversJson||'{}')}catch(e){sv={}}
                   dnsItems=(dn.providers||dn.dns||[]).filter(x=>x&&x.name&&(x.dns||x.ips));
                   const merged=[...(sv.configs||[]),...(sv.servers||[])].filter(x=>x&&x.enabled!==false);
                   const seen=new Set();cfgItems=merged.filter(x=>{const key=x.conf||x.sourceUrl||x.id||x.name;if(!key||seen.has(key))return false;seen.add(key);return !!(x.conf||x.sourceUrl)});
@@ -331,6 +326,13 @@ class MainActivity : AppCompatActivity() {
     inner class Bridge {
         @JavascriptInterface
         fun requestGamingDataRefresh() { refreshGamingDataAsync(true) }
+
+        @JavascriptInterface
+        fun refreshGamingDataNow(): String {
+            try { cachedServersJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_: Exception) {}
+            try { cachedDnsJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_: Exception) {}
+            return JSONObject().put("serversJson", cachedServersJson).put("dnsJson", cachedDnsJson).toString()
+        }
 
         @JavascriptInterface
         fun gamingData(): String {
