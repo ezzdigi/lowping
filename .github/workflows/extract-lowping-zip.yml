@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "LOWPiNG-android.zip"
+      - ".github/workflows/extract-lowping-zip.yml"
   workflow_dispatch:
 
 permissions:
@@ -11,6 +12,7 @@ permissions:
 
 jobs:
   extract:
+    if: ${{ hashFiles('LOWPiNG-android.zip') != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +28,6 @@ jobs:
           test -f "$ZIP_FILE" || { echo "Upload $ZIP_FILE to the repository root first."; exit 1; }
           TMP_DIR="$(mktemp -d)"
           unzip -q "$ZIP_FILE" -d "$TMP_DIR/extracted"
-          # If the archive contains one top-level directory, unwrap it.
           shopt -s dotglob
           ITEMS=("$TMP_DIR/extracted"/*)
           if [ "${#ITEMS[@]}" -eq 1 ] && [ -d "${ITEMS[0]}" ]; then
