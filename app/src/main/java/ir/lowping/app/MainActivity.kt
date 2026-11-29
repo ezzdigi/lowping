@@ -284,7 +284,7 @@ class MainActivity : AppCompatActivity() {
                 try{
                   if(NLBridge.requestGamingDataRefresh)NLBridge.requestGamingDataRefresh();
                   let rawData=null;
-                  for(let attempt=0;attempt<40;attempt++){
+                  for(let attempt=0;attempt<8;attempt++){
                     const raw=NLBridge.gamingData();
                     const parsed=JSON.parse(raw||'{}');
                     if(parsed.serversJson&&parsed.serversJson!=='{}'&&parsed.dnsJson&&parsed.dnsJson!=='{}'){rawData=parsed;break;}
