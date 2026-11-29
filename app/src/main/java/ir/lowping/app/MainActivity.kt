@@ -26,7 +26,31 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var cachedServersJson: String = "{}"
     @Volatile private var cachedDnsJson: String = "{}"
     @Volatile private var gamingDataLoading = false
-    private fun refreshGamingDataAsync(force: Boolean = false) { if (!force && gamingDataLoading) return; gamingDataLoading=true; Thread { try { cachedServersJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_:Exception) {}; try { cachedDnsJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_:Exception) {}; gamingDataLoading=false }.apply { isDaemon=true }.start() }
+    private fun readAsset(name: String): String =
+        try { assets.open(name).bufferedReader().use { it.readText() } } catch (e: Exception) { "{}" }
+
+    /** اول GitHub، بعد میرور jsDelivr، و اگر هر دو نشد نسخه‌ی داخل اپ (یا آخرین نسخه‌ی موفق) */
+    private fun loadList(name: String, current: String): String {
+        val bases = listOf(
+            "https://raw.githubusercontent.com/ezzdigi/lowping/main/",
+            "https://cdn.jsdelivr.net/gh/ezzdigi/lowping@main/"
+        )
+        for (b in bases) {
+            try { val t = Core.fetch(b + name); JSONObject(t); return t } catch (_: Exception) {}
+        }
+        return if (current.length > 2) current else readAsset(name)
+    }
+
+    private fun reloadGamingData() {
+        cachedServersJson = loadList("servers.json", cachedServersJson)
+        cachedDnsJson = loadList("dns.json", cachedDnsJson)
+    }
+
+    private fun refreshGamingDataAsync(force: Boolean = false) {
+        if (!force && gamingDataLoading) return
+        gamingDataLoading = true
+        Thread { try { reloadGamingData() } finally { gamingDataLoading = false } }.apply { isDaemon = true }.start()
+    }
     private lateinit var web: WebView
     private var vpnLatch: CountDownLatch? = null
     @Volatile private var vpnGranted = false
@@ -65,6 +89,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         Core.onStatus = { s, m -> push(s, m) }
+        cachedServersJson = readAsset("servers.json"); cachedDnsJson = readAsset("dns.json")
         refreshGamingDataAsync()
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
@@ -348,15 +373,13 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun refreshGamingDataNow(): String {
-            try { cachedServersJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_: Exception) {}
-            try { cachedDnsJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_: Exception) {}
+            this@MainActivity.reloadGamingData()
             return JSONObject().put("serversJson", cachedServersJson).put("dnsJson", cachedDnsJson).toString()
         }
 
         @JavascriptInterface
         fun fetchGamingDataFresh(): String {
-            try { cachedServersJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_: Exception) {}
-            try { cachedDnsJson = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_: Exception) {}
+            this@MainActivity.reloadGamingData()
             return JSONObject().put("serversJson", cachedServersJson).put("dnsJson", cachedDnsJson).toString()
         }
 
