@@ -26,7 +26,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var cachedServersJson: String = "{}"
     @Volatile private var cachedDnsJson: String = "{}"
     @Volatile private var gamingDataLoading = false
-    private fun refreshGamingDataAsync() { if (gamingDataLoading) return; gamingDataLoading=true; Thread { try { cachedServersJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_:Exception) {}; try { cachedDnsJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_:Exception) {}; gamingDataLoading=false }.apply { isDaemon=true }.start() }
+    private fun refreshGamingDataAsync(force: Boolean = false) { if (!force && gamingDataLoading) return; gamingDataLoading=true; Thread { try { cachedServersJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json") } catch (_:Exception) {}; try { cachedDnsJson=Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json") } catch (_:Exception) {}; gamingDataLoading=false }.apply { isDaemon=true }.start() }
     private lateinit var web: WebView
     private var vpnLatch: CountDownLatch? = null
     @Volatile private var vpnGranted = false
@@ -284,7 +284,7 @@ class MainActivity : AppCompatActivity() {
                 try{
                   if(NLBridge.requestGamingDataRefresh)NLBridge.requestGamingDataRefresh();
                   let rawData=null;
-                  for(let attempt=0;attempt<24;attempt++){
+                  for(let attempt=0;attempt<60;attempt++){
                     const raw=NLBridge.gamingData();
                     const parsed=JSON.parse(raw||'{}');
                     if(parsed.serversJson&&parsed.serversJson!=='{}'&&parsed.dnsJson&&parsed.dnsJson!=='{}'){rawData=parsed;break;}
@@ -330,7 +330,7 @@ class MainActivity : AppCompatActivity() {
 
     inner class Bridge {
         @JavascriptInterface
-        fun requestGamingDataRefresh() { refreshGamingDataAsync() }
+        fun requestGamingDataRefresh() { refreshGamingDataAsync(true) }
 
         @JavascriptInterface
         fun gamingData(): String {
