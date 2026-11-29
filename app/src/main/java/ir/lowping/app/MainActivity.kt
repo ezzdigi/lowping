@@ -277,25 +277,34 @@ class MainActivity : AppCompatActivity() {
               wrap.querySelector('#lp-exclusive-dns').onclick=()=>open('dns');wrap.querySelector('#lp-exclusive-config').onclick=()=>open('config');
               modal.querySelector('#lp-exclusive-close').onclick=()=>modal.style.display='none';
               modal.querySelector('#lp-exclusive-disconnect').onclick=()=>NLBridge.disconnect();
-              refresh.onclick=()=>{refresh.textContent='⟳ در حال به‌روزرسانی...';try{window.__lpRefreshServerList&&window.__lpRefreshServerList();}catch(e){}load();setTimeout(()=>{refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';load();},1200);};
-              let loadAttempts=0;
-              function load(){
-                status.textContent='در حال دریافت فهرست تازه از GitHub...';
+              refresh.onclick=()=>{refresh.textContent='⟳ در حال به‌روزرسانی...';load().finally(()=>{refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';});};
+              async function fetchJson(urls){
+                let lastError=null;
+                for(const url of urls){
+                  try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+                    const response=await fetch(url,{cache:'no-store',signal:controller.signal});clearTimeout(timer);
+                    if(!response.ok)throw new Error('HTTP '+response.status);
+                    return await response.json();
+                  }catch(e){lastError=e;}
+                }
+                throw lastError||new Error('فهرست در دسترس نیست');
+              }
+              const dnsUrls=['https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json','https://cdn.jsdelivr.net/gh/ezzdigi/lowping@main/dns.json','https://raw.githack.com/ezzdigi/lowping/main/dns.json'];
+              const serverUrls=['https://raw.githubusercontent.com/ezzdigi/lowping/main/servers.json','https://cdn.jsdelivr.net/gh/ezzdigi/lowping@main/servers.json','https://raw.githack.com/ezzdigi/lowping/main/servers.json'];
+              async function load(){
+                status.textContent='در حال دریافت مستقیم فهرست از منابع...';dsel.innerHTML='';csel.innerHTML='';
                 try{
-                  if(NLBridge.requestGamingDataRefresh)NLBridge.requestGamingDataRefresh();
-                  const raw=JSON.parse(NLBridge.gamingData()),sv=JSON.parse(raw.serversJson||'{}'),dn=JSON.parse(raw.dnsJson||'{}');
-                  dnsItems=dn.providers||dn.dns||[];
-                  const merged=[...(sv.configs||[]),...(sv.servers||[]).filter(x=>x.enabled!==false)];
+                  const [dn,sv]=await Promise.all([fetchJson(dnsUrls),fetchJson(serverUrls)]);
+                  dnsItems=(dn.providers||dn.dns||[]).filter(x=>x&&x.name&&(x.dns||x.ips));
+                  const merged=[...(sv.configs||[]),...(sv.servers||[])].filter(x=>x&&x.enabled!==false);
                   const seen=new Set();cfgItems=merged.filter(x=>{const key=x.conf||x.sourceUrl||x.id||x.name;if(!key||seen.has(key))return false;seen.add(key);return !!(x.conf||x.sourceUrl)});
-                  if((!dnsItems.length||!cfgItems.length)&&loadAttempts++<8){setTimeout(load,700);return;}
-                  loadAttempts=0;
-                  dsel.innerHTML='';csel.innerHTML='';
                   dnsItems.forEach(x=>{const o=document.createElement('option');o.value=JSON.stringify(x.dns||x.ips||[]);o.textContent=x.name||x.id||'DNS';dsel.append(o)});
                   cfgItems.forEach((x,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=x.displayName||x.name||('سرور '+(i+1));csel.append(o)});
-                  status.textContent='لیست تازه شد: '+dnsItems.length+' DNS و '+cfgItems.length+' سرور/کانفیگ';
-                }catch(e){status.textContent='خطا در دریافت فهرست: '+String(e)}
+                  status.textContent='فهرست دریافت شد: '+dnsItems.length+' DNS و '+cfgItems.length+' سرور/کانفیگ';
+                  if(!dnsItems.length||!cfgItems.length)status.textContent+=' (یکی از فهرست‌ها خالی است)';
+                }catch(e){status.textContent='دریافت ناموفق: '+String(e&&e.message||e)+' — دوباره تلاش کنید';}
               }
-              modal.querySelector('#lp-exclusive-connect').onclick=()=>{
+                            modal.querySelector('#lp-exclusive-connect').onclick=()=>{
                 if(mode==='dns'){const d=JSON.parse(dsel.value||'[]');if(!d.length){status.textContent='DNS معتبر انتخاب نشده';return;}NLBridge.connect(JSON.stringify({name:'DNS گیمینگ اختصاصی',kind:'dns',dns:{name:'DNS گیمینگ اختصاصی',dns:d},selectedDns:d,games:[]}));status.textContent='درخواست اتصال DNS ارسال شد';}
                 else{const x=cfgItems[Number(csel.value)];if(!x){status.textContent='کانفیگ معتبر انتخاب نشده';return;}NLBridge.connect(JSON.stringify({name:x.displayName||x.name||'کانفیگ گیمینگ اختصاصی',kind:x.conf?'wireguard':'server',conf:x.conf||'',sourceUrl:x.sourceUrl||'',games:[]}));status.textContent='درخواست اتصال کانفیگ ارسال شد';}
               };
