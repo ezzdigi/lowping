@@ -1,0 +1,29 @@
+{
+  "providers": [
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare",
+      "dns": [
+        "1.1.1.1",
+        "1.0.0.1"
+      ]
+    },
+    {
+      "id": "google",
+      "name": "Google",
+      "dns": [
+        "8.8.8.8",
+        "8.8.4.4"
+      ]
+    },
+    {
+      "id": "quad9",
+      "name": "Quad9",
+      "dns": [
+        "9.9.9.9",
+        "149.112.112.112"
+      ]
+    }
+  ],
+  "defaultProvider": "cloudflare"
+}
