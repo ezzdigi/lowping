@@ -200,7 +200,11 @@ class MainActivity : AppCompatActivity() {
                 if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
                 stopAll()
                 val apps = try { val a=JSONArray(appsJson); List(a.length()) { a.getString(it) } } catch (_:Exception) { emptyList() }
-                val config = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/account/wireguard.conf")
+                var config = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/account/wireguard.conf")
+                val accountDns = Core.ips(Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/account/dns.json"))
+                if (accountDns.isNotEmpty() && !config.lines().any { it.trim().startsWith("DNS", true) && it.contains("=") }) {
+                    config = config.replaceFirst("[Interface]", "[Interface]\\nDNS = " + accountDns.joinToString(", "))
+                }
                 if (!config.contains("[Interface]", true) || !config.contains("[Peer]", true) || config.contains("REPLACE_")) {
                     Core.emit("error", "فایل account/wireguard.conf نمونه است؛ کانفیگ واقعی WireGuard را جایگزین کنید")
                     return@Thread
