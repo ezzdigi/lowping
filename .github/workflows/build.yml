@@ -26,6 +26,9 @@ jobs:
             https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
           ls -la app/libs
 
+      - name: Bundle latest dns.json / servers.json into app
+        run: cp dns.json servers.json app/src/main/assets/
+
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
