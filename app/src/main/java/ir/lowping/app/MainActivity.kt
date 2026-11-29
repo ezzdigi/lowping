@@ -261,7 +261,6 @@ class MainActivity : AppCompatActivity() {
               panel.querySelector('#lowping-account-dns').onclick=()=>NLBridge.connectAccountDns(JSON.stringify(selectedApps()));
               panel.querySelector('#lowping-account-stop').onclick=()=>NLBridge.disconnect();
               panel.querySelector('#lowping-account-test').onclick=()=>{const p=NLBridge.ping();panel.querySelector('#lowping-account-status').textContent=p>0?'پینگ: '+p+' ms':'اتصال یا تست پینگ در دسترس نیست';};
-              panel.querySelector('#lowping-account-test').onclick=()=>{const p=NLBridge.ping();panel.querySelector('#lowping-account-status').textContent=p>0?'پینگ: '+p+' ms':'اتصال یا تست پینگ در دسترس نیست';};
               panel.querySelector('#lowping-account-logout').onclick=()=>{tools.style.display='none';login.style.display='block';panel.querySelector('#lowping-pass').value='';};
               window.__lowpingAccountStatus=(s,m)=>{panel.querySelector('#lowping-account-status').textContent=(s==='connected'?'متصل: ':s==='error'?'خطا: ':'وضعیت: ')+m;};
             })();
