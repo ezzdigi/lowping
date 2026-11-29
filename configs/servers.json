@@ -1,3 +1,12 @@
 {
-  "servers": []
+  "servers": [
+    {
+      "id": "jetsv-wireguard",
+      "name": "JETSV WireGuard",
+      "region": "JETSV",
+      "enabled": true,
+      "protocol": "wireguard",
+      "sourceUrl": "https://raw.githubusercontent.com/ezzdigi/lowping/main/account/JETSV.conf"
+    }
+  ]
 }
