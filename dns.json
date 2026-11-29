@@ -25,5 +25,8 @@
       ]
     }
   ],
-  "defaultProvider": "cloudflare"
+  "defaultProvider": "cloudflare",
+  "version": 1,
+  "updated": "2026-11-29",
+  "note": "DNS providers for LOWPING. Manage entries here in repository root; app reads this file dynamically."
 }
