@@ -8,5 +8,8 @@
       "protocol": "wireguard",
       "sourceUrl": "https://raw.githubusercontent.com/ezzdigi/lowping/main/account/JETSV.conf"
     }
-  ]
+  ],
+  "version": 1,
+  "updated": "2026-11-29",
+  "note": "Game server sources. Manage enabled/protocol/sourceUrl here; app reads this file dynamically."
 }
