@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val appVer = groovy.json.JsonSlurper().parse(rootProject.file("version.json")) as Map<*, *>
+
 android {
     namespace = "ir.lowping.app"
     compileSdk = 34
@@ -11,8 +13,8 @@ android {
         applicationId = "ir.lowping.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (appVer["versionCode"] as Number).toInt()
+        versionName = appVer["versionName"].toString()
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     buildTypes { release { isMinifyEnabled = false } }
