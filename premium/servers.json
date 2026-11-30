@@ -1,6 +1,71 @@
 {
-  "version": 1,
-  "updated": "2026-11-30",
-  "configs": [],
-  "servers": []
+  "version": 2,
+  "updated": "2026-11-29",
+  "servers": [
+    {
+      "id": "jetsv-free",
+      "name": "JETSV · سرور رایگان",
+      "region": "WireGuard · Free",
+      "enabled": true,
+      "protocol": "wireguard",
+      "sourceUrl": "https://raw.githubusercontent.com/ezzdigi/lowping/main/servers/free/JETSV.conf",
+      "conf": "[Interface]\nAddress = 136.228.8.35/32\nDNS = 213.188.192.1, 1.1.1.1\nMTU = 1200\nPrivateKey = WLh7CiZ1slBeKLfnAqEkYhvIFP2JbFQP5EgF7P6E2k0=\n\n[Peer]\nAllowedIPs = 54.77.206.41/32\nPersistentKeepalive = 25\nPublicKey = NQ091wE6Qn6T+mGdGgS2cE64pISymljOUhrxZ79qpBM=\n"
+    },
+    {
+      "id": "w-jet-free",
+      "name": "Ezz 1",
+      "region": "WireGuard · EzzViP",
+      "enabled": true,
+      "protocol": "wireguard",
+      "conf": "[Interface]\nAddress = 178.22.122.100/31\nDNS = 185.51.200.2, 178.22.122.100\nMTU = 1380\nPrivateKey = AJ78UyvNyen+If69v/toTbnPYIHHsdgUZ9jx0M2gxHs=\n\n[Peer]\nAllowedIPs = 0.0.0.0/32\nEndpoint = ae1.vpnjantit.com:1024\nPublicKey = 3GNyI2xtm6UcQq+GNVqMq6ulokySRGGSng+UNzW+whM=\n"
+    },
+    {
+      "id": "w-jet-2-free",
+      "name": "Ezz 2",
+      "region": "WireGuard · EzzViP",
+      "enabled": true,
+      "protocol": "wireguard",
+      "conf": "[Interface]\nAddress = 10.66.2.225/32\nDNS = 78.157.42.100, 78.157.42.101\nMTU = 1300\nPrivateKey = 2BQByzkWP959aZKKLiU2pAwEXTgFdlcJRGeZ0i5a+ng=\n\n[Peer]\nAllowedIPs = 0.0.0.0/32\nPersistentKeepalive = 11\nPreSharedKey = GOtWDEq1Hcu9zr4r7oUN/DyNjm04j2p4YQSKX6SZhIc=\nPublicKey = qhwUFEli/e2CTfTEx4A1c9GRQzDrkplDheUztaAPaS8=\n"
+    },
+    {
+      "id": "ezz-v-i-p-free",
+      "name": "Pro VIP",
+      "region": "WireGuard · Gaming",
+      "enabled": true,
+      "protocol": "wireguard",
+      "conf": "[Interface]\nAddress = 194.146.68.68/32\nDNS = 194.146.68.66\nMTU = 1200\nPrivateKey = SLqmDN+1u8nBcAS/Nj6LfMtuMmkN7QJ66agPbd04sU4=\n\n[Peer]\nAllowedIPs = 4.78.170.46/32\nPersistentKeepalive = 25\nPublicKey = NQ091wE6Qn6T+mGdGgS2cE64pISymljOUhrxZ79qpBM=\n"
+    },
+    {
+      "id": "ezz-v-i-p-2-free",
+      "name": "Ezz",
+      "region": "WireGuard · EzzViP",
+      "enabled": true,
+      "protocol": "wireguard",
+      "conf": "[Interface]\nAddress = 193.186.32.32/32\nDNS = 46.209.123.98, 193.186.32.32\nMTU = 1200\nPrivateKey = 4OlEA6DLNh0+FJ2yP6EkF/QHgFtNwvltPqnZFeKrYlw=\n\n[Peer]\nAllowedIPs = 154.94.99.56/32\nPersistentKeepalive = 25\nPublicKey = NQ091wE6Qn6T+mGdGgS2cE64pISymljOUhrxZ79qpBM=\n"
+    },
+    {
+      "id": "ezz-pro-free",
+      "name": "Pro",
+      "region": "WireGuard · Gaming",
+      "enabled": true,
+      "protocol": "wireguard",
+      "conf": "[Interface]\nAddress = 87.248.145.40/32\nDNS = 87.107.170.69, 78.157.42.101\nMTU = 1200\nPrivateKey = 0KjOwGycHr1/rC96zHdfhA7jkCnCUieNM0qVvleDMXk=\n\n[Peer]\nAllowedIPs = 4.78.170.46/32\nPersistentKeepalive = 25\nPublicKey = NQ091wE6Qn6T+mGdGgS2cE64pISymljOUhrxZ79qpBM=\n"
+    },
+    {
+      "id": "ezz-pro1-free",
+      "name": "Pro 1",
+      "region": "WireGuard · Gaming",
+      "enabled": true,
+      "protocol": "wireguard",
+      "conf": "[Interface]\nAddress = 172.104.185.69/32\nDNS = 172.104.185.69, 78.157.42.101\nMTU = 1200\nPrivateKey = 0KjOwGycHr1/rC96zHdfhA7jkCnCUieNM0qVvleDMXk=\n\n[Peer]\nAllowedIPs = 4.78.170.46/32\nPersistentKeepalive = 25\nPublicKey = NQ091wE6Qn6T+mGdGgS2cE64pISymljOUhrxZ79qpBM=\n"
+    },
+    {
+      "id": "wsconfig-free",
+      "name": "WSCONFIG · Free",
+      "region": "WireGuard · Gaming",
+      "enabled": true,
+      "protocol": "wireguard",
+      "conf": "[Interface]\nAddress = 47.200.206.137/32\nDNS = 1.1.1.1, 208.67.222.222, 151.80.21.28, 88.198.116.74, 185.44.4.61, 77.76.196.140, 116.203.54.102, 147.154.236.164, 46.224.136.244, 46.225.22.120\nMTU = 1500\nPrivateKey = MI+22jC1j7cGTf8yh2U40i2EptdujT4xYLTPzdZSTk=\n\n[Peer]\nAllowedIPs = 51.77.20.189/32\nEndpoint = 81.201.149.183:5182\nPersistentKeepalive = 2\nPublicKey = OOMDdrq/9IHGLQEghJcfpHFbloUqeAGfkXss65zYjEg=\n"
+    }
+  ]
 }
