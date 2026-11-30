@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "servers": [
     {
       "id": "jetsv-free",
-      "name": "JETSV · سرور رایگان",
+      "name": "سرور گیمینگ 1",
       "region": "WireGuard · Free",
       "enabled": true,
       "protocol": "wireguard",
@@ -13,7 +13,7 @@
     },
     {
       "id": "w-jet-free",
-      "name": "Ezz 1",
+      "name": "سرور گیمینگ 2",
       "region": "WireGuard · EzzViP",
       "enabled": true,
       "protocol": "wireguard",
@@ -21,7 +21,7 @@
     },
     {
       "id": "w-jet-2-free",
-      "name": "Ezz 2",
+      "name": "سرور گیمینگ 3",
       "region": "WireGuard · EzzViP",
       "enabled": true,
       "protocol": "wireguard",
@@ -29,7 +29,7 @@
     },
     {
       "id": "ezz-v-i-p-free",
-      "name": "Pro VIP",
+      "name": "سرور گیمینگ 4",
       "region": "WireGuard · Gaming",
       "enabled": true,
       "protocol": "wireguard",
@@ -37,7 +37,7 @@
     },
     {
       "id": "ezz-v-i-p-2-free",
-      "name": "Ezz",
+      "name": "سرور گیمینگ 5",
       "region": "WireGuard · EzzViP",
       "enabled": true,
       "protocol": "wireguard",
@@ -45,7 +45,7 @@
     },
     {
       "id": "ezz-pro-free",
-      "name": "Pro",
+      "name": "سرور گیمینگ 6",
       "region": "WireGuard · Gaming",
       "enabled": true,
       "protocol": "wireguard",
@@ -53,19 +53,11 @@
     },
     {
       "id": "ezz-pro1-free",
-      "name": "Pro 1",
+      "name": "سرور گیمینگ 7",
       "region": "WireGuard · Gaming",
       "enabled": true,
       "protocol": "wireguard",
       "conf": "[Interface]\nAddress = 172.104.185.69/32\nDNS = 172.104.185.69, 78.157.42.101\nMTU = 1200\nPrivateKey = 0KjOwGycHr1/rC96zHdfhA7jkCnCUieNM0qVvleDMXk=\n\n[Peer]\nAllowedIPs = 4.78.170.46/32\nPersistentKeepalive = 25\nPublicKey = NQ091wE6Qn6T+mGdGgS2cE64pISymljOUhrxZ79qpBM=\n"
-    },
-    {
-      "id": "wsconfig-free",
-      "name": "WSCONFIG · Free",
-      "region": "WireGuard · Gaming",
-      "enabled": true,
-      "protocol": "wireguard",
-      "conf": "[Interface]\nAddress = 47.200.206.137/32\nDNS = 1.1.1.1, 208.67.222.222, 151.80.21.28, 88.198.116.74, 185.44.4.61, 77.76.196.140, 116.203.54.102, 147.154.236.164, 46.224.136.244, 46.225.22.120\nMTU = 1500\nPrivateKey = MI+22jC1j7cGTf8yh2U40i2EptdujT4xYLTPzdZSTk=\n\n[Peer]\nAllowedIPs = 51.77.20.189/32\nEndpoint = 81.201.149.183:5182\nPersistentKeepalive = 2\nPublicKey = OOMDdrq/9IHGLQEghJcfpHFbloUqeAGfkXss65zYjEg=\n"
     }
   ]
 }
