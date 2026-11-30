@@ -12,3 +12,6 @@
 -keep class com.wireguard.** { *; }
 
 -keepattributes *Annotation*
+
+# WireGuard references this compile-time annotation, which is not packaged at runtime.
+-dontwarn javax.annotation.Nonnull
