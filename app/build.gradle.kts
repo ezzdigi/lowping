@@ -18,7 +18,11 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
-    buildFeatures {\n        buildConfig = true\n    }\n\n    buildTypes {
+    buildFeatures {
+        buildConfig = true
+    }
+
+    buildTypes {
         debug {
             // The currently published APK is assembled from debug; minify it too.
             isMinifyEnabled = true
