@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Bundle
+import android.os.Debug
+import android.widget.Toast
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -230,9 +232,21 @@ class MainActivity : AppCompatActivity() {
         vpnLatch?.countDown()
     }
 
+    /** Release-only runtime hardening. Debug builds remain usable for CI and troubleshooting. */
+    private fun releaseRuntimeCheck(): Boolean {
+        if (BuildConfig.DEBUG) return true
+        val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        return !debuggable && !Debug.isDebuggerConnected() && !Debug.waitingForDebugger()
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!releaseRuntimeCheck()) {
+            Toast.makeText(this, "نسخه معتبر LOWPiNG را نصب کنید", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor("#05030f"))
         setContentView(web)
