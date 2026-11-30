@@ -36,7 +36,7 @@ class XrayVpnService : VpnService() {
         try {
             // Fail closed: never create a full-device VPN when no games were selected.
             val selectedGames = apps.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            require(selectedGames.isNotEmpty()) { "ابتدا حداقل یک بازی را برای عبور از تونل انتخاب کن" }
+            if (selectedGames.isEmpty()) throw IllegalStateException("هیچ بازی نصب‌شده‌ای شناسایی نشد؛ بازی را نصب یا به‌روزرسانی کن")
 
             val b = Builder().setSession("LOWPiNG").setMtu(1500).addAddress("10.88.0.2", 30)
             dns.forEach { try { b.addDnsServer(it) } catch (_: Exception) {} }
