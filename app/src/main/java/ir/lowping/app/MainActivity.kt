@@ -290,19 +290,37 @@ class MainActivity : AppCompatActivity() {
 
     /** از بین لینک‌ها کم‌پینگ‌ترین کانفیگ «واقعاً کارکن» را پیدا می‌کند */
     private fun pickBest(links: List<String>): Proxy? {
-        val parsed = links.distinct().mapNotNull { XrayConfig.parse(it) }.shuffled().take(120)
+        // Keep the source order; random shuffling can exclude good nodes from a limited test batch.
+        val parsed = links.distinct().mapNotNull { XrayConfig.parse(it) }
+            .distinctBy { "${it.host}:${it.port}" }.take(160)
         if (parsed.isEmpty()) return null
+
+        // TCP reachability is only a preliminary filter, not the final quality score.
         val pool = Executors.newFixedThreadPool(32)
         val alive = try {
-            parsed.map { p -> pool.submit(java.util.concurrent.Callable { p to Core.tcpPing(p.host, p.port) }) }
-                .map { it.get() }.filter { it.second > 0 }.sortedBy { it.second }
-        } finally { pool.shutdownNow() }
-        for ((p, _) in alive.take(12)) {
-            if (!XrayConfig.resolve(p)) continue
-            val d = try { Libv2ray.measureOutboundDelay(XrayConfig.build(p.outbound, false), XrayConfig.TEST_URL) } catch (e: Throwable) { -1L }
-            if (d > 0) return p
+            parsed.map { p ->
+                pool.submit(java.util.concurrent.Callable { p to Core.tcpPing(p.host, p.port, 1800) })
+            }.mapNotNull { future ->
+                try { future.get(3, TimeUnit.SECONDS) } catch (_: Exception) { null }
+            }.filter { it.second > 0 }.sortedBy { it.second }.take(20)
+        } finally {
+            pool.shutdownNow()
         }
-        return null
+        if (alive.isEmpty()) return null
+
+        // Measure the actual Xray outbound latency for every TCP-reachable candidate.
+        // Select the lowest measured proxy delay instead of returning the first one that works.
+        val measured = mutableListOf<Pair<Proxy, Long>>()
+        for ((proxy, _) in alive) {
+            if (!XrayConfig.resolve(proxy)) continue
+            val delay = try {
+                Libv2ray.measureOutboundDelay(
+                    XrayConfig.build(proxy.outbound, false), XrayConfig.TEST_URL
+                )
+            } catch (_: Throwable) { -1L }
+            if (delay > 0L) measured.add(proxy to delay)
+        }
+        return measured.minByOrNull { it.second }?.first
     }
 
     // Automatically detect installed Android games; only these packages may enter the VPN.
