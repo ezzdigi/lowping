@@ -114,3 +114,53 @@ AmneziaWG فقط یک فایل WireGuard معمولی با نام متفاوت �
 - هیچ‌وقت PrivateKey واقعی یا اطلاعات حساس را در مخزن عمومی قرار نده.
 - `id`ها را تکراری انتخاب نکن.
 - قبل از Commit، JSON را از نظر ویرگول و کوتیشن بررسی کن.
+
+## ۶) کانفیگ‌های گیمینگ اشتراکی از GitHub
+
+برای اینکه کانفیگ در بخش «کانفیگ گیمینگ اختصاصی» نمایش داده شود، فایل زیر را ویرایش کن:
+
+`premium/servers.json`
+
+کانفیگ‌ها را در آرایه `configs` یا `servers` قرار بده. نمونه با متن مستقیم WireGuard:
+
+```json
+{
+  "version": 1,
+  "configs": [
+    {
+      "id": "premium-pubg-de",
+      "name": "PUBG Germany",
+      "displayName": "سرور پابجی آلمان",
+      "protocol": "wireguard",
+      "enabled": true,
+      "conf": "[Interface]\\nPrivateKey = CLIENT_PRIVATE_KEY\\nAddress = 10.10.0.2/32\\nDNS = 1.1.1.1\\n\\n[Peer]\\nPublicKey = SERVER_PUBLIC_KEY\\nAllowedIPs = 0.0.0.0/0\\nEndpoint = vpn.example.com:51820\\nPersistentKeepalive = 25\\n"
+    }
+  ],
+  "servers": []
+}
+```
+
+یا اگر فایل کانفیگ جداگانه داری، از `sourceUrl` با لینک Raw گیت‌هاب استفاده کن:
+
+```json
+{
+  "version": 1,
+  "configs": [],
+  "servers": [
+    {
+      "id": "premium-pubg-raw",
+      "name": "PUBG Premium",
+      "displayName": "پابجی اشتراکی",
+      "protocol": "wireguard",
+      "enabled": true,
+      "sourceUrl": "https://raw.githubusercontent.com/OWNER/REPO/main/path/server.conf"
+    }
+  ]
+}
+```
+
+- لینک باید از نوع Raw باشد و مستقیم متن فایل `.conf` را برگرداند.
+- برای هر کانفیگ `id` یکتا بگذار و `enabled` را `true` قرار بده.
+- بعد از Commit در شاخه `main`، کاربر اشتراکی با زدن «به‌روزرسانی سرورها و DNS» فهرست را دوباره دریافت می‌کند؛ نیازی به بیلد یا آپدیت APK برای اضافه‌کردن کانفیگ نیست.
+- دسترسی نمایش و اتصال همچنان با ورود و اعتبار اشتراک کنترل می‌شود.
+
