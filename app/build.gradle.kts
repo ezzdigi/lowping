@@ -17,7 +17,27 @@ android {
         versionName = appVer["versionName"].toString()
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
-    buildTypes { release { isMinifyEnabled = false } }
+
+    buildTypes {
+        debug {
+            // The currently published APK is assembled from debug; minify it too.
+            isMinifyEnabled = true
+            isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -33,6 +53,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("com.wireguard.android:tunnel:1.0.20230706")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
-    // هسته Xray (در GitHub Actions دانلود می‌شود)
+    // Xray core (downloaded by GitHub Actions)
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
 }
