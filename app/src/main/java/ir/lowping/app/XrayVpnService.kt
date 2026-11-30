@@ -34,14 +34,22 @@ class XrayVpnService : VpnService() {
 
     private fun startVpn(cfg: String, dns: List<String>, apps: List<String>, dnsOnly: Boolean, name: String) {
         try {
+            // Fail closed: never create a full-device VPN when no games were selected.
+            val selectedGames = apps.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            require(selectedGames.isNotEmpty()) { "ابتدا حداقل یک بازی را برای عبور از تونل انتخاب کن" }
+
             val b = Builder().setSession("LOWPiNG").setMtu(1500).addAddress("10.88.0.2", 30)
             dns.forEach { try { b.addDnsServer(it) } catch (_: Exception) {} }
             if (dnsOnly) dns.filter { !it.contains(':') }.forEach { b.addRoute(it, 32) }
             else b.addRoute("0.0.0.0", 0)
-            // حالت گیم: فقط بازی‌های انتخاب‌شده؛ در غیر این‌صورت همه به‌جز خود اپ (تا حلقه نشود)
+
+            // Allow-list mode: only explicitly selected game packages enter this VPN.
             var added = 0
-            apps.forEach { try { b.addAllowedApplication(it); added++ } catch (_: Exception) {} }
-            if (added == 0) b.addDisallowedApplication(packageName)
+            selectedGames.forEach { app ->
+                b.addAllowedApplication(app)
+                added++
+            }
+            check(added == selectedGames.size) { "اعمال محدودیت تونل برای بازی‌ها کامل نشد" }
 
             val fd = b.establish() ?: throw IllegalStateException("ساخت تونل VPN ناموفق بود")
             pfd = fd
