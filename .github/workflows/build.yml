@@ -50,7 +50,7 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/*.apk LOWPiNG.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest LOWPiNG.apk \
+          gh release create latest LOWPiNG.apk LOWPiNG.apk.sha256 \
             --title "LOWPiNG latest" \
             --notes "Build #${{ github.run_number }}" \
             --target "${{ github.sha }}"
