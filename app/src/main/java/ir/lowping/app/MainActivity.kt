@@ -114,6 +114,21 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) { if (premServers.length > 2 || premDns.length > 2) "" else "net" }
     }
 
+    /** دریافت اعلان‌های قابل تغییر از هاست؛ بدون نیاز به انتشار APK جدید */
+    private fun loadNoticesAsync() {
+        Thread {
+            try {
+                val notice = JSONObject(Core.fetch(Core.API_BASE + "notices.php"))
+                if (!notice.optBoolean("ok")) return@Thread
+                runOnUiThread {
+                    if (isFinishing || !::web.isInitialized) return@runOnUiThread
+                    renderRemoteNotices(notice.toString())
+                }
+            } catch (_: Exception) { /* اعلان در صورت قطعی شبکه نمایش داده نمی‌شود */ }
+        }.apply { isDaemon = true }.start()
+    }
+
+
     /** اطلاع از آپدیت جدید: version.json در GitHub با نسخه‌ی نصب‌شده مقایسه می‌شود */
     private fun checkUpdateAsync() {
         Thread {
@@ -204,6 +219,7 @@ class MainActivity : AppCompatActivity() {
                 if (Core.status == "connected") push("connected", "LOWPiNG")
                 web.postDelayed({ injectAccountPanel() }, 1200)
                 web.postDelayed({ injectGamingPanel() }, 1600)
+                web.postDelayed({ loadNoticesAsync() }, 700)
             }
         }
         Core.onStatus = { s, m -> push(s, m) }
@@ -505,6 +521,35 @@ class MainActivity : AppCompatActivity() {
         """.trimIndent()
         web.evaluateJavascript(js, null)
     }
+
+    private fun renderRemoteNotices(json: String) {
+        val safeJson = JSONObject.quote(json)
+        val js = """
+          (function(){
+            try{
+              const data=JSON.parse($safeJson);
+              const old=document.getElementById('lp-remote-notices');if(old)old.remove();
+              const items=[];
+              const upd=data.update||{};const msg=data.message||{};
+              if(upd.enabled&&String(upd.text||'').trim())items.push({title:upd.title||'آپدیت جدید LOWPING',text:upd.text,url:upd.url||'',type:'update'});
+              if(msg.enabled&&String(msg.text||'').trim())items.push({title:msg.title||'پیام LOWPING',text:msg.text,type:'message'});
+              if(!items.length)return;
+              const wrap=document.createElement('div');wrap.id='lp-remote-notices';wrap.style.cssText='position:fixed;z-index:99997;top:64px;left:10px;right:10px;max-width:520px;margin:0 auto;max-height:48vh;overflow:auto;box-sizing:border-box;font-family:Vazirmatn,sans-serif';
+              items.forEach((it)=>{
+                const card=document.createElement('div');card.style.cssText='margin:8px 0;padding:13px;border-radius:16px;border:1px solid '+(it.type==='update'?'#22d3ee':'#a855f7')+';background:linear-gradient(145deg,#160b25,#080511);box-shadow:0 0 16px #0008;color:#fff';
+                const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';
+                const title=document.createElement('b');title.style.cssText='color:'+(it.type==='update'?'#67e8f9':'#c4b5fd')+';font-size:14px';title.textContent=it.title;
+                const close=document.createElement('button');close.textContent='بستن';close.style.cssText='border:1px solid #6d28d9;background:#120a20;color:#fff;border-radius:9px;padding:5px 10px';close.onclick=()=>card.remove();head.append(title,close);
+                const body=document.createElement('div');body.style.cssText='white-space:pre-wrap;line-height:1.8;font-size:13px;margin-top:8px';body.textContent=it.text;card.append(head,body);
+                if(it.url&&/^https:\/\//i.test(it.url)){const link=document.createElement('a');link.href=it.url;link.textContent='دانلود نسخه جدید';link.style.cssText='display:inline-block;margin-top:9px;padding:8px 12px;border-radius:9px;background:#6d28d9;color:white;text-decoration:none;font-weight:bold';card.append(link)}
+                wrap.append(card);
+              });document.body.append(wrap);
+            }catch(e){}
+          })();
+        """.trimIndent()
+        web.evaluateJavascript(js, null)
+    }
+
 
     private fun injectAccountPanel() {
         val js = """
