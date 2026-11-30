@@ -18,7 +18,7 @@ object WgController {
 
     fun up(ctx: Context, conf: String, apps: List<String>) {
         val selectedGames = apps.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        require(selectedGames.isNotEmpty()) { "ابتدا حداقل یک بازی را برای عبور از تونل انتخاب کن" }
+        if (selectedGames.isEmpty()) throw IllegalStateException("هیچ بازی نصب‌شده‌ای شناسایی نشد؛ بازی را نصب یا به‌روزرسانی کن")
 
         val b = backend ?: GoBackend(ctx.applicationContext).also { backend = it }
         // Normalize configs pasted/stored with escaped line breaks or a BOM.
