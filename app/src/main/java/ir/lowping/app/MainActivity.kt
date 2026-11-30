@@ -54,7 +54,7 @@ class MainActivity : AppCompatActivity() {
         return try {
             val (code, j) = api("login.php", JSONObject().put("username", u).put("password", pass).put("device_id", deviceId()))
             if (j != null && j.optBoolean("ok") && j.optString("token").isNotEmpty()) {
-                prefs.edit().putString("sub_token", j.getString("token")).putString("sub_exp", j.optString("expires")).apply()
+                prefs.edit().putString("sub_token", j.getString("token")).putString("sub_exp", j.optString("expires")).putString("sub_user", u).apply()
                 JSONObject().put("ok", true).put("days", j.optLong("days", -1)).put("expires", j.optString("expires")).toString()
             } else {
                 val m = j?.optString("msg") ?: ""
@@ -68,16 +68,16 @@ class MainActivity : AppCompatActivity() {
         fun no() = JSONObject().put("ok", false)
         if (prefs.getString("sub_token", null).isNullOrEmpty()) return no()
         val exp = prefs.getString("sub_exp", "") ?: ""
-        if (exp.isEmpty()) return JSONObject().put("ok", true).put("days", -1).put("expires", "")
+        if (exp.isEmpty()) return JSONObject().put("ok", true).put("days", -1).put("expires", "").put("username", prefs.getString("sub_user", "") ?: "")
         val d = try { java.time.LocalDate.parse(exp) } catch (_: Exception) { return no() }
         val days = java.time.temporal.ChronoUnit.DAYS.between(todayTehran(), d)
         if (days < 0) return no()
-        return JSONObject().put("ok", true).put("days", days).put("expires", exp)
+        return JSONObject().put("ok", true).put("days", days).put("expires", exp).put("username", prefs.getString("sub_user", "") ?: "")
     }
 
     private fun isSubscribed(): Boolean = currentSession().optBoolean("ok")
 
-    private fun clearSession() { prefs.edit().remove("sub_token").remove("sub_exp").apply() }
+    private fun clearSession() { prefs.edit().remove("sub_token").remove("sub_exp").remove("sub_user").apply() }
 
     private fun lockUi() { runOnUiThread { web.evaluateJavascript("window.__lpLock&&window.__lpLock()", null) } }
 
@@ -89,7 +89,7 @@ class MainActivity : AppCompatActivity() {
                 val (code, j) = api("session.php", JSONObject().put("token", t))
                 if (j != null && j.optBoolean("ok")) {
                     prefs.edit().putString("sub_exp", j.optString("expires")).apply()
-                    val r = JSONObject().put("ok", true).put("days", j.optLong("days", -1)).put("expires", j.optString("expires"))
+                    val r = JSONObject().put("ok", true).put("days", j.optLong("days", -1)).put("expires", j.optString("expires")).put("username", prefs.getString("sub_user", "") ?: "")
                     runOnUiThread { web.evaluateJavascript("window.__lpApplySub&&window.__lpApplySub(" + r.toString() + ")", null) }
                 } else if (code == 401 || code == 403) {
                     clearSession(); lockUi()
@@ -113,21 +113,6 @@ class MainActivity : AppCompatActivity() {
             } else if (premServers.length > 2 || premDns.length > 2) "" else "net"
         } catch (_: Exception) { if (premServers.length > 2 || premDns.length > 2) "" else "net" }
     }
-
-    /** دریافت اعلان‌های قابل تغییر از هاست؛ بدون نیاز به انتشار APK جدید */
-    private fun loadNoticesAsync() {
-        Thread {
-            try {
-                val notice = JSONObject(Core.fetch(Core.API_BASE + "notices.php"))
-                if (!notice.optBoolean("ok")) return@Thread
-                runOnUiThread {
-                    if (isFinishing || !::web.isInitialized) return@runOnUiThread
-                    renderRemoteNotices(notice.toString())
-                }
-            } catch (_: Exception) { /* اعلان در صورت قطعی شبکه نمایش داده نمی‌شود */ }
-        }.apply { isDaemon = true }.start()
-    }
-
 
     /** اطلاع از آپدیت جدید: version.json در GitHub با نسخه‌ی نصب‌شده مقایسه می‌شود */
     private fun checkUpdateAsync() {
@@ -219,7 +204,6 @@ class MainActivity : AppCompatActivity() {
                 if (Core.status == "connected") push("connected", "LOWPiNG")
                 web.postDelayed({ injectAccountPanel() }, 1200)
                 web.postDelayed({ injectGamingPanel() }, 1600)
-                web.postDelayed({ loadNoticesAsync() }, 700)
             }
         }
         Core.onStatus = { s, m -> push(s, m) }
@@ -522,35 +506,6 @@ class MainActivity : AppCompatActivity() {
         web.evaluateJavascript(js, null)
     }
 
-    private fun renderRemoteNotices(json: String) {
-        val safeJson = JSONObject.quote(json)
-        val js = """
-          (function(){
-            try{
-              const data=JSON.parse($safeJson);
-              const old=document.getElementById('lp-remote-notices');if(old)old.remove();
-              const items=[];
-              const upd=data.update||{};const msg=data.message||{};
-              if(upd.enabled&&String(upd.text||'').trim())items.push({title:upd.title||'آپدیت جدید LOWPING',text:upd.text,url:upd.url||'',type:'update'});
-              if(msg.enabled&&String(msg.text||'').trim())items.push({title:msg.title||'پیام LOWPING',text:msg.text,type:'message'});
-              if(!items.length)return;
-              const wrap=document.createElement('div');wrap.id='lp-remote-notices';wrap.style.cssText='position:fixed;z-index:99997;top:64px;left:10px;right:10px;max-width:520px;margin:0 auto;max-height:48vh;overflow:auto;box-sizing:border-box;font-family:Vazirmatn,sans-serif';
-              items.forEach((it)=>{
-                const card=document.createElement('div');card.style.cssText='margin:8px 0;padding:13px;border-radius:16px;border:1px solid '+(it.type==='update'?'#22d3ee':'#a855f7')+';background:linear-gradient(145deg,#160b25,#080511);box-shadow:0 0 16px #0008;color:#fff';
-                const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';
-                const title=document.createElement('b');title.style.cssText='color:'+(it.type==='update'?'#67e8f9':'#c4b5fd')+';font-size:14px';title.textContent=it.title;
-                const close=document.createElement('button');close.textContent='بستن';close.style.cssText='border:1px solid #6d28d9;background:#120a20;color:#fff;border-radius:9px;padding:5px 10px';close.onclick=()=>card.remove();head.append(title,close);
-                const body=document.createElement('div');body.style.cssText='white-space:pre-wrap;line-height:1.8;font-size:13px;margin-top:8px';body.textContent=it.text;card.append(head,body);
-                if(it.url&&/^https:\/\//i.test(it.url)){const link=document.createElement('a');link.href=it.url;link.textContent='دانلود نسخه جدید';link.style.cssText='display:inline-block;margin-top:9px;padding:8px 12px;border-radius:9px;background:#6d28d9;color:white;text-decoration:none;font-weight:bold';card.append(link)}
-                wrap.append(card);
-              });document.body.append(wrap);
-            }catch(e){}
-          })();
-        """.trimIndent()
-        web.evaluateJavascript(js, null)
-    }
-
-
     private fun injectAccountPanel() {
         val js = """
           (function(){
@@ -558,18 +513,15 @@ class MainActivity : AppCompatActivity() {
             const fab=document.createElement('button');fab.id='lowping-account-fab';fab.textContent='حساب من';
             fab.style.cssText='position:fixed;z-index:99998;top:12px;left:50%;transform:translateX(-50%);border:1px solid #00fff0;background:linear-gradient(110deg,#160b25,#3b0764);color:#fff;padding:10px 20px;border-radius:14px;font:900 14px Vazirmatn,sans-serif;box-shadow:0 0 18px #00fff044;white-space:nowrap';
             const panel=document.createElement('div');panel.id='lowping-account-panel';panel.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:radial-gradient(ellipse at top,#1a0b3d 0%,#05030f 65%);color:#fff;padding:12px;overflow:auto;font-family:Vazirmatn,sans-serif';
-            panel.innerHTML='<div style="max-width:460px;margin:30px auto;background:linear-gradient(180deg,#160b25,#080511);border:1px solid #00fff055;border-radius:22px;padding:18px"><button id="lowping-account-close" style="float:left;background:#25143d;color:#fff;border:1px solid #6d28d9;border-radius:9px;padding:6px 12px">بستن</button><h2 style="text-align:center;color:#00fff0">حساب من</h2><p style="color:#c4b5fd;text-align:center">برای فعال‌کردن اتصال‌های اختصاصی وارد حساب شوید.</p><div id="lowping-account-sub" style="display:none;margin:12px 0;padding:14px;border:1px solid #22d3ee;border-radius:14px;background:#0b1725;text-align:center;color:#67e8f9;font-weight:800;line-height:2"></div><input id="lowping-user" autocomplete="username" placeholder="نام کاربری" style="box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border-radius:10px;background:#090516;color:white;border:1px solid #6d28d9"><input id="lowping-pass" type="password" autocomplete="current-password" placeholder="رمز عبور" style="box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border-radius:10px;background:#090516;color:white;border:1px solid #6d28d9"><button id="lowping-login-btn" style="width:100%;padding:13px;margin:8px 0;background:#6d28d9;color:white;border:0;border-radius:12px;font-weight:bold">ورود</button><div id="lowping-login-msg" style="color:#fb7185;text-align:center"></div></div>';
+            panel.innerHTML='<div style="max-width:460px;margin:30px auto;background:linear-gradient(180deg,#160b25,#080511);border:1px solid #00fff055;border-radius:22px;padding:18px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="text-align:center;color:#00fff0;margin:4px">حساب من</h2><button id="lowping-close" style="background:#28143b;color:white;border:1px solid #a855f7;border-radius:10px;padding:8px">بستن</button></div><div id="lowping-account-view" style="display:none;text-align:center"><div id="lowping-account-user" style="color:#c4b5fd;margin:10px"></div><div id="lowping-account-exp" style="padding:16px;margin:10px 0;border:1px solid #22d3ee;border-radius:14px;color:#67e8f9"></div><button id="lowping-logout-btn" style="width:100%;padding:12px;background:#991b1b;color:white;border:0;border-radius:12px;font-weight:bold">خروج از حساب</button></div><div id="lowping-login-view"><p style="color:#c4b5fd;text-align:center">برای فعال‌کردن اتصال‌های اختصاصی وارد حساب شوید.</p><input id="lowping-user" autocomplete="username" placeholder="نام کاربری" style="box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border-radius:10px;background:#090516;color:white;border:1px solid #6d28d9"><input id="lowping-pass" type="password" autocomplete="current-password" placeholder="رمز عبور" style="box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border-radius:10px;background:#090516;color:white;border:1px solid #6d28d9"><button id="lowping-login-btn" style="width:100%;padding:13px;margin:8px 0;background:#6d28d9;color:white;border:0;border-radius:12px;font-weight:bold">ورود</button></div><div id="lowping-login-msg" style="color:#fb7185;text-align:center"></div></div>';
             document.body.append(fab,panel);
-            function showAccountSub(s){
-              const box=panel.querySelector('#lowping-account-sub');
-              if(!s||!s.ok){box.style.display='none';return;}
-              box.style.display='block';
-              if(!s.expires){box.textContent='اشتراک نامحدود';}
-              else{const d=Number(s.days);box.textContent='تاریخ پایان: '+s.expires+'\n'+(d<=0?'اشتراک امروز به پایان می‌رسد':d+' روز باقی‌مانده');}
-            }
-            fab.onclick=()=>{panel.style.display='block';let ss;try{ss=JSON.parse(NLBridge.session());}catch(e){}showAccountSub(ss);};
-            panel.querySelector('#lowping-account-close').onclick=()=>panel.style.display='none';
-            panel.querySelector('#lowping-login-btn').onclick=()=>{const u=panel.querySelector('#lowping-user').value.trim(),p=panel.querySelector('#lowping-pass').value,msg=panel.querySelector('#lowping-login-msg');msg.style.color='#67e8f9';msg.textContent='در حال بررسی...';setTimeout(()=>{let r;try{r=JSON.parse(NLBridge.login(u,p))}catch(e){r={ok:false,msg:'خطا در بررسی حساب'}}if(r.ok){msg.style.color='#34d399';msg.textContent='ورود موفق';panel.querySelector('#lowping-pass').value='';showAccountSub(r);window.__lpApplySub&&window.__lpApplySub(r);}else{msg.style.color='#fb7185';msg.textContent=r.msg||'نام کاربری یا رمز عبور اشتباه است.';}},50);};
+            const loginView=panel.querySelector('#lowping-login-view'), accountView=panel.querySelector('#lowping-account-view'), msg=panel.querySelector('#lowping-login-msg');
+            function showSession(s){if(s&&s.ok){loginView.style.display='none';accountView.style.display='block';panel.querySelector('#lowping-account-user').textContent='نام کاربری: '+(s.username||'حساب فعال');panel.querySelector('#lowping-account-exp').textContent=s.expires?(s.days<0?'اشتراک نامحدود':'تاریخ پایان: '+s.expires+' · '+s.days+' روز باقی‌مانده'):'وضعیت اشتراک فعال';}else{loginView.style.display='block';accountView.style.display='none';}}
+            function refreshSession(){try{const s=JSON.parse(NLBridge.session());showSession(s);if(s&&s.ok)window.__lpApplySub&&window.__lpApplySub(s);}catch(e){showSession(null);}}
+            fab.onclick=()=>{panel.style.display='block';refreshSession();};panel.querySelector('#lowping-close').onclick=()=>panel.style.display='none';
+            panel.querySelector('#lowping-logout-btn').onclick=()=>{NLBridge.logout();showSession(null);msg.style.color='#67e8f9';msg.textContent='از حساب خارج شدید';window.__lpLock&&window.__lpLock();};
+            panel.querySelector('#lowping-login-btn').onclick=()=>{const u=panel.querySelector('#lowping-user').value.trim(),p=panel.querySelector('#lowping-pass').value;msg.style.color='#67e8f9';msg.textContent='در حال بررسی...';setTimeout(()=>{let r;try{r=JSON.parse(NLBridge.login(u,p))}catch(e){r={ok:false,msg:'خطا در بررسی حساب'}}if(r.ok){msg.textContent='';panel.querySelector('#lowping-pass').value='';showSession({...r,username:u});window.__lpApplySub&&window.__lpApplySub({...r,username:u});}else{msg.style.color='#fb7185';msg.textContent=r.msg||'نام کاربری یا رمز عبور اشتباه است.';}},50);};
+            refreshSession();
           })();
         """.trimIndent()
         web.evaluateJavascript(js, null)
@@ -596,6 +548,8 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun session(): String = this@MainActivity.currentSession().toString()
+        @JavascriptInterface
+        fun logout(): String { this@MainActivity.clearSession(); this@MainActivity.lockUi(); return "ok" }
 
         @JavascriptInterface
         fun premiumData(): String {
