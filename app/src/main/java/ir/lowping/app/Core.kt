@@ -10,7 +10,7 @@ import java.net.URL
 /** وضعیت مشترک بین Activity و سرویس‌ها + ابزارهای کمکی */
 object Core {
     /** آدرس API سرور (پوشه‌ی api روی هاست) — حتماً با / تمام شود */
-    const val API_BASE = "https://ezzgame.ir/api/"
+    const val API_BASE = "https://ezzgame.ir/project2/api/"
 
     @Volatile var status = "idle"
     @Volatile var ping = -1
