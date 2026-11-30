@@ -579,7 +579,10 @@ class MainActivity : AppCompatActivity() {
                 }else{
                   const x=cfgItems[Number(csel.value)];
                   if(!x){status.textContent='کانفیگ معتبر انتخاب نشده';return;}
-                  NLBridge.connect(JSON.stringify({name:x.displayName||x.name||'کانفیگ گیمینگ اختصاصی',kind:x.conf?'wireguard':'server',premium:true,conf:x.conf||'',sourceUrl:x.sourceUrl||'',games:[]}));
+                  const protocol=String(x.protocol||x.type||x.kind||'').toLowerCase();
+                  const source=String(x.sourceUrl||'');
+                  const isWireGuard=!!x.conf||protocol==='wg'||protocol.includes('wireguard')||/\.conf(?:$|[?#])/i.test(source);
+                  NLBridge.connect(JSON.stringify({name:x.displayName||x.name||'کانفیگ گیمینگ اختصاصی',kind:isWireGuard?'wireguard':'server',premium:true,conf:x.conf||'',sourceUrl:source,games:[]}));
                   status.textContent='درخواست اتصال کانفیگ ارسال شد';
                 }
               };
