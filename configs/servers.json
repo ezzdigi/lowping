@@ -7,6 +7,40 @@
       "enabled": true,
       "protocol": "wireguard",
       "sourceUrl": "https://raw.githubusercontent.com/ezzdigi/lowping/main/account/JETSV.conf"
+    },
+    {
+      "id": "klkl-gaming",
+      "name": "KLKL Gaming",
+      "region": "KLKL",
+      "enabled": true,
+      "protocol": "wireguard",
+      "config": {
+        "privateKey": "2IhucwPzpqQiPvUMV9/1+GVOyaUSMn1kvJMB2eslznw=",
+        "address": "172.16.0.2/32, 2606:4700:110:8e51:ac32:dcca:b817:4254/128",
+        "dns": "1.1.1.1, 1.0.0.1, 2606:4700:4700::1111, 2606:4700:4700::1001",
+        "mtu": "1280",
+        "publicKey": "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+        "allowedIPs": "",
+        "endpoint": "8.6.112.224:5279"
+      },
+      "configFile": "klkl-gaming.conf"
+    },
+    {
+      "id": "nyx-gaming",
+      "name": "NYX Gaming",
+      "region": "NYX",
+      "enabled": true,
+      "protocol": "wireguard",
+      "config": {
+        "privateKey": "OCes97ngMNgCWQ/kPncJ/olyz0DfK3SnBtKTT7L2NG8=",
+        "address": "72.16.0.2/32",
+        "dns": "88.248.51.121, 62.133.63.142",
+        "mtu": "",
+        "publicKey": "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+        "allowedIPs": "162.159.192.57/32",
+        "endpoint": "ae1.vpnjantit.com:1024"
+      },
+      "configFile": "nyx-gaming.conf"
     }
   ]
 }
