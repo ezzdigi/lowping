@@ -99,19 +99,70 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** لیست اختصاصی کاربر را از سرور می‌گیرد. خروجی: "" موفق، "locked" اشتراک نامعتبر، "net" مشکل شبکه */
+    /** کانفیگ‌های اشتراکی از GitHub خوانده می‌شوند؛ API همچنان منبع DNS و اعتبار اشتراک است. */
+    private fun loadPremiumGitHubServers(): String {
+        var last: String? = null
+        for (base in listBases) {
+            try {
+                val value = Core.fetch(base + "premium/servers.json")
+                val parsed = JSONObject(value)
+                if (parsed.has("servers") || parsed.has("configs")) return value
+                last = value
+            } catch (_: Exception) {}
+        }
+        return last ?: "{}"
+    }
+
     private fun reloadPremium(): String {
         val t = prefs.getString("sub_token", null) ?: return "locked"
+        var githubServers = "{}"
+        try { githubServers = loadPremiumGitHubServers() } catch (_: Exception) {}
         return try {
             val (code, j) = api("data.php", JSONObject().put("token", t))
             if (j != null && j.optBoolean("ok")) {
-                premServers = JSONObject().put("servers", j.optJSONArray("servers") ?: JSONArray()).toString()
+                val apiServers = JSONObject().put("servers", j.optJSONArray("servers") ?: JSONArray())
+                val github = try { JSONObject(githubServers) } catch (_: Exception) { JSONObject() }
+                val merged = JSONArray()
+                val seen = HashSet<String>()
+                fun append(array: JSONArray?) {
+                    if (array == null) return
+                    for (i in 0 until array.length()) {
+                        val item = array.optJSONObject(i) ?: continue
+                        if (item.optBoolean("enabled", true).not()) continue
+                        val key = item.optString("id").ifEmpty { item.optString("conf") }
+                            .ifEmpty { item.optString("sourceUrl") }.ifEmpty { item.optString("name") }
+                        if (key.isNotEmpty() && seen.add(key)) merged.put(item)
+                    }
+                }
+                append(github.optJSONArray("configs"))
+                append(github.optJSONArray("servers"))
+                append(apiServers.optJSONArray("servers"))
+                premServers = JSONObject().put("servers", merged).toString()
                 premDns = JSONObject().put("providers", j.optJSONArray("dns") ?: JSONArray()).toString()
                 prefs.edit().putString("sub_exp", j.optString("expires")).apply()
                 ""
             } else if (code == 401 || code == 403) {
                 clearSession(); lockUi(); "locked"
+            } else if (githubServers.length > 2 || premServers.length > 2 || premDns.length > 2) {
+                // داده GitHub فقط بعد از تأیید اشتراک نمایش داده می‌شود.
+                val github = try { JSONObject(githubServers) } catch (_: Exception) { JSONObject() }
+                val merged = JSONArray()
+                val configs = github.optJSONArray("configs") ?: JSONArray()
+                val servers = github.optJSONArray("servers") ?: JSONArray()
+                for (arr in listOf(configs, servers)) for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { merged.put(it) }
+                premServers = JSONObject().put("servers", merged).toString()
+                ""
+            } else "net"
+        } catch (_: Exception) {
+            if (githubServers.length > 2) {
+                val github = try { JSONObject(githubServers) } catch (_: Exception) { JSONObject() }
+                val merged = JSONArray()
+                for (arr in listOf(github.optJSONArray("configs") ?: JSONArray(), github.optJSONArray("servers") ?: JSONArray()))
+                    for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { merged.put(it) }
+                premServers = JSONObject().put("servers", merged).toString()
+                ""
             } else if (premServers.length > 2 || premDns.length > 2) "" else "net"
-        } catch (_: Exception) { if (premServers.length > 2 || premDns.length > 2) "" else "net" }
+        }
     }
 
     /** اطلاع از آپدیت جدید: version.json در GitHub با نسخه‌ی نصب‌شده مقایسه می‌شود */
