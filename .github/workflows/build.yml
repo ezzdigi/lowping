@@ -4,6 +4,9 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,7 +35,22 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
+      # APK در بخش Releases منتشر می‌شود (سهمیه‌ی Artifact را پر نمی‌کند)
+      - name: Publish APK to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/*.apk LOWPiNG.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest LOWPiNG.apk \
+            --title "LOWPiNG latest" \
+            --notes "Build #${{ github.run_number }}" \
+            --target "${{ github.sha }}"
+
+      # اگر سهمیه‌ی Artifact خالی بود، بیلد fail نشود
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: LOWPiNG-apk
           path: app/build/outputs/apk/debug/*.apk
+          retention-days: 1
