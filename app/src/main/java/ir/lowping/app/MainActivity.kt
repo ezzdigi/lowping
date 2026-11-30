@@ -254,12 +254,27 @@ class MainActivity : AppCompatActivity() {
         return null
     }
 
+    // Automatically detect installed Android games; only these packages may enter the VPN.
+    private fun detectInstalledGames(): List<String> {
+        val known = setOf(
+            "com.tencent.ig", "com.pubg.krmobile", "com.pubg.imobile", "com.vng.pubgmobile", "com.rekoo.pubgm",
+            "com.activision.callofduty.shooter", "com.dts.freefireth", "com.dts.freefiremax",
+            "com.mobile.legends", "com.supercell.brawlstars", "com.supercell.clashofclans",
+            "com.miHoYo.GenshinImpact", "com.riotgames.league.wildrift", "com.epicgames.fortnite"
+        )
+        return packageManager.getInstalledApplications(0).asSequence()
+            .filter { it.packageName != packageName }
+            .filter { (it.flags and ApplicationInfo.FLAG_IS_GAME) != 0 || it.category == ApplicationInfo.CATEGORY_GAME || it.packageName in known }
+            .map { it.packageName }.distinct().toList()
+    }
+
     private fun doConnect(p: JSONObject) {
         fun fail(m: String) { busy = false; Core.emit("error", m) }
         try {
             if (!requestVpn()) return fail("مجوز VPN داده نشد")
             stopAll()
-            val games = p.optJSONArray("games")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
+            val games = detectInstalledGames()
+            if (games.isEmpty()) return fail("هیچ بازی نصب‌شده‌ای شناسایی نشد؛ بازی را نصب یا به‌روزرسانی کن")
             var links: List<String> = emptyList(); var dns: List<String> = emptyList(); var wg: String? = null
             val selectedDns = p.optJSONArray("selectedDns")?.let { a -> List(a.length()) { a.getString(it) }.filter { it.isNotBlank() } } ?: emptyList()
             var title = p.optString("name", "LOWPiNG")
@@ -366,7 +381,8 @@ class MainActivity : AppCompatActivity() {
             try {
                 if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
                 stopAll()
-                val apps = try { val a=JSONArray(appsJson); List(a.length()) { a.getString(it) } } catch (_:Exception) { emptyList() }
+                val apps = detectInstalledGames()
+                if (apps.isEmpty()) { Core.emit("error", "هیچ بازی نصب‌شده‌ای شناسایی نشد؛ بازی را نصب یا به‌روزرسانی کن"); return@Thread }
                 var config = Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/account/wireguard.conf")
                 val accountDns = Core.ips(Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/dns.json"))
                 if (accountDns.isNotEmpty() && !config.lines().any { it.trim().startsWith("DNS", true) && it.contains("=") }) {
@@ -595,22 +611,13 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun listGames(): String {
-            val known = setOf(
-                "com.tencent.ig", "com.pubg.krmobile", "com.pubg.imobile", "com.vng.pubgmobile", "com.rekoo.pubgm",
-                "com.activision.callofduty.shooter", "com.dts.freefireth", "com.dts.freefiremax",
-                "com.mobile.legends", "com.supercell.brawlstars", "com.supercell.clashofclans",
-                "com.miHoYo.GenshinImpact", "com.riotgames.league.wildrift", "com.epicgames.fortnite"
-            )
             val pm = packageManager
             val arr = JSONArray()
-            val speedtestPackages = setOf("com.ookla.speedtest", "org.zwanoo.android.speedtest")
-            for (ai in pm.getInstalledApplications(0)) {
-                if (ai.packageName == packageName) continue
-                val isSpeedtest = ai.packageName in speedtestPackages
-                val isGame = (ai.flags and ApplicationInfo.FLAG_IS_GAME) != 0 ||
-                    ai.category == ApplicationInfo.CATEGORY_GAME || ai.packageName in known
-                if (!isGame && !isSpeedtest) continue
-                arr.put(JSONObject().put("name", pm.getApplicationLabel(ai).toString()).put("packageName", ai.packageName))
+            for (pkg in detectInstalledGames()) {
+                try {
+                    val ai = pm.getApplicationInfo(pkg, 0)
+                    arr.put(JSONObject().put("name", pm.getApplicationLabel(ai).toString()).put("packageName", pkg))
+                } catch (_: Exception) {}
             }
             return JSONObject().put("games", arr).toString()
         }
