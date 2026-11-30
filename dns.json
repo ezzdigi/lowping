@@ -1,14 +1,30 @@
 {
   "providers": [
-    {"id":"cloudflare","name":"Cloudflare","dns":["1.1.1.1","1.0.0.1"]},
-    {"id":"google","name":"Google DNS","dns":["8.8.8.8","8.8.4.4"]},
-    {"id":"quad9","name":"Quad9","dns":["9.9.9.9","149.112.112.112"]},
-    {"id":"adguard","name":"AdGuard DNS","dns":["94.140.14.14","94.140.15.15"]},
-    {"id":"opendns","name":"OpenDNS","dns":["208.67.222.222","208.67.220.220"]},
-    {"id":"cleanbrowsing","name":"CleanBrowsing","dns":["185.228.168.9","185.228.169.9"]}
+    {
+      "id": "dns-free",
+      "name": "DNS Free",
+      "dns": [
+        "10.202.10.11",
+        "10.202.10.10",
+        "78.157.42.101",
+        "78.157.42.100",
+        "185.51.200.2",
+        "178.22.122.100",
+        "1.0.0.1",
+        "1.1.1.1",
+        "8.8.4.4",
+        "8.8.8.8",
+        "208.67.220.220",
+        "208.67.220.222",
+        "149.112.112.10",
+        "9.9.9.10",
+        "80.244.11.244",
+        "37.32.10.120"
+      ]
+    }
   ],
-  "defaultProvider":"cloudflare",
-  "version":2,
-  "updated":"2026-11-29",
-  "note":"DNS list is maintained in the repository root and loaded dynamically by LOWPING."
+  "defaultProvider": "dns-free",
+  "version": 2,
+  "updated": "2026-11-30",
+  "note": "DNS list is maintained in the repository root and loaded dynamically by LOWPING."
 }
