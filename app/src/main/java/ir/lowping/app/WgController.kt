@@ -17,6 +17,9 @@ object WgController {
     }
 
     fun up(ctx: Context, conf: String, apps: List<String>) {
+        val selectedGames = apps.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        require(selectedGames.isNotEmpty()) { "ابتدا حداقل یک بازی را برای عبور از تونل انتخاب کن" }
+
         val b = backend ?: GoBackend(ctx.applicationContext).also { backend = it }
         // Normalize configs pasted/stored with escaped line breaks or a BOM.
         val normalized = conf
@@ -33,13 +36,21 @@ object WgController {
             .removePrefix("```")
             .removeSuffix("```")
             .trim()
-        val hasDns = normalized.lines().any { it.trim().startsWith("DNS", true) && it.contains("=") }
+
         val out = ArrayList<String>()
+        var inInterface = false
         for (ln in normalized.lines()) {
+            val trimmed = ln.trim()
+            if (trimmed.startsWith("[", true)) inInterface = trimmed.equals("[Interface]", true)
+            // Replace any pre-existing app-routing directives with the exact selected game list.
+            if (trimmed.startsWith("IncludedApplications", true) ||
+                trimmed.startsWith("ExcludedApplications", true)) continue
             out.add(ln)
-            if (ln.trim().equals("[Interface]", true)) {
-                if (!hasDns) out.add("DNS = 1.1.1.1, 8.8.8.8")
-                if (apps.isNotEmpty()) out.add("IncludedApplications = " + apps.joinToString(", "))
+            if (trimmed.equals("[Interface]", true)) {
+                if (normalized.lines().none { it.trim().startsWith("DNS", true) && it.contains("=") }) {
+                    out.add("DNS = 1.1.1.1, 8.8.8.8")
+                }
+                out.add("IncludedApplications = " + selectedGames.joinToString(", "))
             }
         }
         val cfg = try {
