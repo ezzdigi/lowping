@@ -49,8 +49,10 @@ object Core {
 
     fun fetch(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = 15000
-        c.setRequestProperty("User-Agent", "LOWPiNG/1.0")
+        c.connectTimeout = 6000; c.readTimeout = 8000; c.useCaches = false
+        c.setRequestProperty("Cache-Control", "no-cache")
+        c.setRequestProperty("Pragma", "no-cache")
+        c.setRequestProperty("User-Agent", "LOWPiNG/1.1")
         try {
             if (c.responseCode !in 200..299) throw RuntimeException("HTTP ${c.responseCode}")
             return c.inputStream.bufferedReader().readText()
