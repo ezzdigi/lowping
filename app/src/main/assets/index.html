@@ -38,6 +38,11 @@ const el=hl.filter(G=>G!==null),z=el.length?el[el.length-1]:null,M=el.length?Mat
 img[src*="/assets/game-icons/"]{width:100%;height:100%;max-width:76px;max-height:76px;aspect-ratio:1/1;object-fit:contain;object-position:center;display:block;margin:auto}
 .game-icon,img[src*="/assets/game-icons/"]{overflow:hidden}
 #root img[src*="/assets/game-icons/"]{border-radius:10px}
+/* Lightweight effects for Android WebView: keep the neon look without constant heavy repainting. */
+.perspective-grid,.particle,.glitch,.bar-shine,.pulse-ring{animation:none!important}
+.animate-spin-mid,.animate-spin-rev-fast{animation-duration:24s!important}
+.animate-spin-slow,.animate-spin-rev{animation-duration:40s!important}
+.panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 </style>
 <script>
 (function(){
