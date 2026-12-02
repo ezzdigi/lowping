@@ -12,6 +12,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.os.Handler
 import android.os.Looper
@@ -271,44 +272,62 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        web = WebView(this)
-        web.setBackgroundColor(Color.parseColor("#05030f"))
-        setContentView(web)
-
+    private fun createWebView(): WebView {
+        val view = WebView(this)
+        view.setBackgroundColor(Color.parseColor("#05030f"))
+        view.settings.javaScriptEnabled = true
+        view.settings.domStorageEnabled = true
+        view.settings.javaScriptCanOpenWindowsAutomatically = false
+        view.addJavascriptInterface(Bridge(), "NLBridge")
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        web.addJavascriptInterface(Bridge(), "NLBridge")
-        web.webViewClient = object : WebViewClient() {
+        view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(r.url)
 
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 if (r.url.host == "appassets.androidplatform.net") return false
-                startActivity(Intent(Intent.ACTION_VIEW, r.url)); return true
+                return try { startActivity(Intent(Intent.ACTION_VIEW, r.url)); true } catch (_: Exception) { true }
             }
 
             override fun onPageFinished(v: WebView, url: String) {
+                if (v !== web || isFinishing || isDestroyed) return
                 if (Core.status == "connected") push("connected", "LOWPiNG")
-                web.postDelayed({ injectAccountPanel() }, 1200)
-                web.postDelayed({ injectGamingPanel() }, 1600)
+                v.postDelayed({ if (v === web && !isFinishing && !isDestroyed) injectAccountPanel() }, 1200)
+                v.postDelayed({ if (v === web && !isFinishing && !isDestroyed) injectGamingPanel() }, 1600)
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                try {
-                    view.post {
-                        try {
-                            view.loadUrl("about:blank")
-                            view.loadUrl("https://appassets.androidplatform.net/assets/index.html")
-                        } catch (_: Throwable) {}
-                    }
-                } catch (_: Throwable) {}
+                recoverWebView(view)
                 return true
             }
         }
+        return view
+    }
+
+    private fun recoverWebView(crashed: WebView) {
+        if (isFinishing || isDestroyed || crashed !== web) return
+        runOnUiThread {
+            if (isFinishing || isDestroyed || crashed !== web) return@runOnUiThread
+            val parent = crashed.parent as? ViewGroup
+            val index = parent?.indexOfChild(crashed) ?: -1
+            val params = crashed.layoutParams
+            try { crashed.stopLoading(); crashed.removeJavascriptInterface("NLBridge") } catch (_: Throwable) {}
+            try { parent?.removeView(crashed) } catch (_: Throwable) {}
+            try { crashed.destroy() } catch (_: Throwable) {}
+            val replacement = createWebView()
+            web = replacement
+            if (parent != null && index >= 0) parent.addView(replacement, index, params)
+            else setContentView(replacement)
+            replacement.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = createWebView()
+        setContentView(web)
         Core.onStatus = { s, m -> push(s, m) }
         cachedServersJson = readAsset("servers.json"); cachedDnsJson = readAsset("dns.json")
         refreshGamingDataAsync()
@@ -360,37 +379,51 @@ class MainActivity : AppCompatActivity() {
 
     /** از بین لینک‌ها کم‌پینگ‌ترین کانفیگ «واقعاً کارکن» را پیدا می‌کند */
     private fun pickBest(links: List<String>): Proxy? {
-        // Keep the source order; random shuffling can exclude good nodes from a limited test batch.
+        // Scan up to 300 unique candidates. Every candidate is queued for a TCP check.
         val parsed = links.distinct().mapNotNull { XrayConfig.parse(it) }
-            .distinctBy { "${it.host}:${it.port}" }.take(160)
+            .distinctBy { "${it.host}:${it.port}" }.take(300)
         if (parsed.isEmpty()) return null
 
-        // TCP reachability is only a preliminary filter, not the final quality score.
-        val pool = Executors.newFixedThreadPool(32)
-        val alive = try {
-            parsed.map { p ->
-                pool.submit(java.util.concurrent.Callable { p to Core.tcpPing(p.host, p.port, 700) })
-            }.mapNotNull { future ->
-                try { future.get(1500, TimeUnit.MILLISECONDS) } catch (_: Exception) { null }
-            }.filter { it.second > 0 }.sortedBy { it.second }.take(8)
+        // Collect completed probes by completion time with one overall deadline;
+        // this avoids waiting 1.5 seconds on each slow candidate in source order.
+        val pool = Executors.newFixedThreadPool(48)
+        val completion = java.util.concurrent.ExecutorCompletionService<Pair<Proxy, Int>>(pool)
+        try {
+            parsed.forEach { proxy ->
+                completion.submit(java.util.concurrent.Callable {
+                    proxy to Core.tcpPing(proxy.host, proxy.port, 650)
+                })
+            }
+            val alive = mutableListOf<Pair<Proxy, Int>>()
+            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(3200)
+            var received = 0
+            while (received < parsed.size) {
+                val remaining = deadline - System.nanoTime()
+                if (remaining <= 0L) break
+                val future = completion.poll(remaining, TimeUnit.NANOSECONDS) ?: break
+                received++
+                try {
+                    val result = future.get()
+                    if (result.second > 0) alive.add(result)
+                } catch (_: Exception) { }
+            }
+            val shortlist = alive.sortedBy { it.second }.take(8)
+            if (shortlist.isEmpty()) return null
+
+            val measured = mutableListOf<Pair<Proxy, Long>>()
+            for ((proxy, _) in shortlist) {
+                if (!XrayConfig.resolve(proxy)) continue
+                val delay = try {
+                    Libv2ray.measureOutboundDelay(
+                        XrayConfig.build(proxy.outbound, false), XrayConfig.TEST_URL
+                    )
+                } catch (_: Throwable) { -1L }
+                if (delay > 0L) measured.add(proxy to delay)
+            }
+            return measured.minByOrNull { it.second }?.first
         } finally {
             pool.shutdownNow()
         }
-        if (alive.isEmpty()) return null
-
-        // Measure Xray latency for the fastest TCP-reachable shortlist to avoid a long serial wait.
-        // All 160 parsed links still receive the preliminary TCP scan; only the final latency probes are shortened.
-        val measured = mutableListOf<Pair<Proxy, Long>>()
-        for ((proxy, _) in alive) {
-            if (!XrayConfig.resolve(proxy)) continue
-            val delay = try {
-                Libv2ray.measureOutboundDelay(
-                    XrayConfig.build(proxy.outbound, false), XrayConfig.TEST_URL
-                )
-            } catch (_: Throwable) { -1L }
-            if (delay > 0L) measured.add(proxy to delay)
-        }
-        return measured.minByOrNull { it.second }?.first
     }
 
     // Automatically detect installed Android games; only these packages may enter the VPN.
