@@ -385,11 +385,18 @@ class MainActivity : AppCompatActivity() {
                 val alive = mutableListOf<Pair<Proxy, Int>>()
                 // Collect results as soon as each probe completes; slow nodes do not
                 // block faster results behind them.
-                repeat(batch.size) {
-                    val future = try { completion.poll(1800, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) {
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                var completed = 0
+                while (completed < batch.size) {
+                    val remaining = deadline - System.nanoTime()
+                    if (remaining <= 0L) break
+                    val future = try {
+                        completion.poll(remaining, TimeUnit.NANOSECONDS)
+                    } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
-                        null
-                    } ?: return@repeat
+                        break
+                    } ?: break
+                    completed++
                     try {
                         val result = future.get()
                         if (result.second > 0) alive.add(result)
