@@ -12,6 +12,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.RenderProcessGoneDetail
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
@@ -33,6 +36,14 @@ class MainActivity : AppCompatActivity() {
     )
     @Volatile private var premServers = "{}"
     @Volatile private var premDns = "{}"
+    @Volatile private var premMessage = ""
+    private val gamingRefreshHandler = Handler(Looper.getMainLooper())
+    private val gamingRefreshRunnable = object : Runnable {
+        override fun run() {
+            if (!isFinishing && !isDestroyed) refreshGamingDataAsync(true)
+            if (!isFinishing && !isDestroyed) gamingRefreshHandler.postDelayed(this, 60_000L)
+        }
+    }
 
     private fun todayTehran(now: Long = System.currentTimeMillis()): java.time.LocalDate =
         java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
@@ -120,7 +131,12 @@ class MainActivity : AppCompatActivity() {
         return try {
             val (code, j) = api("data.php", JSONObject().put("token", t))
             if (j != null && j.optBoolean("ok")) {
-                val apiServers = JSONObject().put("servers", j.optJSONArray("servers") ?: JSONArray())
+                premMessage = listOf("message", "announcement", "notice", "banner", "admin_message")
+                    .asSequence().map { j.optString(it).trim() }.firstOrNull { it.isNotEmpty() } ?: ""
+                val apiServers = JSONObject()
+                    .put("servers", j.optJSONArray("servers") ?: JSONArray())
+                    .put("configs", j.optJSONArray("configs") ?: JSONArray())
+                    .put("v2ray", j.optJSONArray("v2ray") ?: JSONArray())
                 val github = try { JSONObject(githubServers) } catch (_: Exception) { JSONObject() }
                 val merged = JSONArray()
                 val seen = HashSet<String>()
@@ -136,6 +152,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 append(github.optJSONArray("configs"))
                 append(github.optJSONArray("servers"))
+                append(apiServers.optJSONArray("configs"))
+                append(apiServers.optJSONArray("v2ray"))
                 append(apiServers.optJSONArray("servers"))
                 premServers = JSONObject().put("servers", merged).toString()
                 premDns = JSONObject().put("providers", j.optJSONArray("dns") ?: JSONArray()).toString()
@@ -204,9 +222,18 @@ class MainActivity : AppCompatActivity() {
 
     /** اول GitHub، بعد میرور jsDelivr، و اگر هر دو نشد نسخه‌ی داخل اپ (یا آخرین نسخه‌ی موفق) */
     private fun loadList(name: String, current: String): String {
+        var sawNotFound = false
         for (b in listBases) {
-            try { val t = Core.fetch(b + name); JSONObject(t); return t } catch (_: Exception) {}
+            try {
+                val t = Core.fetch(b + name)
+                JSONObject(t)
+                return t
+            } catch (e: Exception) {
+                if (e.message?.contains("404") == true) sawNotFound = true
+            }
         }
+        // If both GitHub mirrors confirm deletion, clear the old list instead of showing stale entries.
+        if (sawNotFound) return "{}"
         return if (current.length > 2) current else readAsset(name)
     }
 
@@ -217,8 +244,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshGamingDataAsync(force: Boolean = false) {
         if (!force && gamingDataLoading) return
+        if (gamingDataLoading) return
         gamingDataLoading = true
-        Thread { try { reloadGamingData() } finally { gamingDataLoading = false } }.apply { isDaemon = true }.start()
+        Thread {
+            try { reloadGamingData() }
+            finally {
+                gamingDataLoading = false
+                if (::web.isInitialized && !isFinishing && !isDestroyed) {
+                    runOnUiThread {
+                        if (::web.isInitialized && !isFinishing && !isDestroyed) {
+                            web.evaluateJavascript("window.__lpRefreshServerList&&window.__lpRefreshServerList()", null)
+                        }
+                    }
+                }
+            }
+        }.apply { isDaemon = true }.start()
     }
     private lateinit var web: WebView
     private var vpnLatch: CountDownLatch? = null
@@ -256,6 +296,18 @@ class MainActivity : AppCompatActivity() {
                 web.postDelayed({ injectAccountPanel() }, 1200)
                 web.postDelayed({ injectGamingPanel() }, 1600)
             }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                try {
+                    view.post {
+                        try {
+                            view.loadUrl("about:blank")
+                            view.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+                        } catch (_: Throwable) {}
+                    }
+                } catch (_: Throwable) {}
+                return true
+            }
         }
         Core.onStatus = { s, m -> push(s, m) }
         cachedServersJson = readAsset("servers.json"); cachedDnsJson = readAsset("dns.json")
@@ -265,12 +317,30 @@ class MainActivity : AppCompatActivity() {
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
 
-    override fun onDestroy() { Core.onStatus = null; super.onDestroy() }
+    override fun onResume() {
+        super.onResume()
+        gamingRefreshHandler.removeCallbacks(gamingRefreshRunnable)
+        refreshGamingDataAsync(true)
+        gamingRefreshHandler.postDelayed(gamingRefreshRunnable, 60_000L)
+    }
+
+    override fun onPause() {
+        gamingRefreshHandler.removeCallbacks(gamingRefreshRunnable)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        gamingRefreshHandler.removeCallbacksAndMessages(null)
+        Core.onStatus = null
+        super.onDestroy()
+    }
 
     private fun push(s: String, m: String) {
+        val safeMessage = m.replace(Regex("(?i)\\bVPN\\b"), "اتصال")
         runOnUiThread {
+            if (!::web.isInitialized || isFinishing || isDestroyed) return@runOnUiThread
             web.evaluateJavascript(
-                "window.__nlOnStatus&&window.__nlOnStatus(${JSONObject.quote(s)},${JSONObject.quote(m)});window.__lowpingAccountStatus&&window.__lowpingAccountStatus(${JSONObject.quote(s)},${JSONObject.quote(m)})", null
+                "window.__nlOnStatus&&window.__nlOnStatus(${JSONObject.quote(s)},${JSONObject.quote(safeMessage)});window.__lowpingAccountStatus&&window.__lowpingAccountStatus(${JSONObject.quote(s)},${JSONObject.quote(safeMessage)})", null
             )
         }
     }
@@ -292,24 +362,24 @@ class MainActivity : AppCompatActivity() {
     private fun pickBest(links: List<String>): Proxy? {
         // Keep the source order; random shuffling can exclude good nodes from a limited test batch.
         val parsed = links.distinct().mapNotNull { XrayConfig.parse(it) }
-            .distinctBy { "${it.host}:${it.port}" }.take(160)
+            .distinctBy { "${it.host}:${it.port}" }.take(300)
         if (parsed.isEmpty()) return null
 
         // TCP reachability is only a preliminary filter, not the final quality score.
         val pool = Executors.newFixedThreadPool(32)
         val alive = try {
             parsed.map { p ->
-                pool.submit(java.util.concurrent.Callable { p to Core.tcpPing(p.host, p.port, 1800) })
+                pool.submit(java.util.concurrent.Callable { p to Core.tcpPing(p.host, p.port, 700) })
             }.mapNotNull { future ->
-                try { future.get(3, TimeUnit.SECONDS) } catch (_: Exception) { null }
-            }.filter { it.second > 0 }.sortedBy { it.second }.take(20)
+                try { future.get(1500, TimeUnit.MILLISECONDS) } catch (_: Exception) { null }
+            }.filter { it.second > 0 }.sortedBy { it.second }.take(8)
         } finally {
             pool.shutdownNow()
         }
         if (alive.isEmpty()) return null
 
-        // Measure the actual Xray outbound latency for every TCP-reachable candidate.
-        // Select the lowest measured proxy delay instead of returning the first one that works.
+        // Measure Xray latency for the fastest TCP-reachable shortlist to avoid a long serial wait.
+        // All 300 parsed links still receive the preliminary TCP scan; only the final latency probes are shortened.
         val measured = mutableListOf<Pair<Proxy, Long>>()
         for ((proxy, _) in alive) {
             if (!XrayConfig.resolve(proxy)) continue
@@ -338,9 +408,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun doConnect(p: JSONObject) {
-        fun fail(m: String) { busy = false; Core.emit("error", m) }
+        fun fail(m: String) {
+            busy = false
+            val safe = m.replace(Regex("(?i)\\bVPN\\b"), "اتصال")
+            Core.emit("error", safe)
+        }
         try {
-            if (!requestVpn()) return fail("مجوز VPN داده نشد")
+            if (!requestVpn()) return fail("مجوز اتصال داده نشد")
             stopAll()
             val games = detectInstalledGames()
             if (games.isEmpty()) return fail("هیچ بازی نصب‌شده‌ای شناسایی نشد؛ بازی را نصب یا به‌روزرسانی کن")
@@ -350,7 +424,18 @@ class MainActivity : AppCompatActivity() {
 
             when (p.optString("kind")) {
                 "dns" -> { val d = p.getJSONObject("dns"); dns = Core.ips(d.toString()); title = "DNS " + d.optString("name") }
-                "server" -> { links = Core.links(Core.fetch(p.getString("sourceUrl"))) }
+                "server" -> {
+                    val source = p.optString("sourceUrl")
+                    links = Core.links(if (source.isNotBlank()) Core.fetch(source) else p.optString("conf"))
+                }
+                "v2ray" -> {
+                    val inline = p.optString("conf").ifEmpty { p.optString("config") }
+                        .ifEmpty { p.optString("link") }.ifEmpty { p.optString("subscription") }
+                    val source = p.optString("sourceUrl").ifEmpty { p.optString("url") }
+                    val raw = if (inline.isNotBlank()) inline else if (source.isNotBlank()) Core.fetch(source) else ""
+                    links = Core.links(raw)
+                    if (links.isEmpty()) return fail("کانفیگ V2Ray معتبر پیدا نشد")
+                }
                 "wireguard" -> { wg = p.optString("conf").takeIf { it.isNotBlank() } ?: Core.fetch(p.getString("sourceUrl")); title = p.optString("name", "WireGuard") }
                 "sub" -> {
                     val u = p.getJSONArray("urls")
@@ -411,7 +496,7 @@ class MainActivity : AppCompatActivity() {
     private fun connectCodmWireGuard() {
         Thread {
             try {
-                if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
+                if (!requestVpn()) { Core.emit("error", "مجوز اتصال داده نشد"); return@Thread }
                 stopAll()
                 val url = "https://raw.githubusercontent.com/ezzdigi/lowping/main/configs/codm/wireguard/server-01.conf"
                 val config = Core.fetch(url)
@@ -433,7 +518,7 @@ class MainActivity : AppCompatActivity() {
     private fun connectCodmDns() {
         Thread {
             try {
-                if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
+                if (!requestVpn()) { Core.emit("error", "مجوز اتصال داده نشد"); return@Thread }
                 stopAll()
                 val url = "https://raw.githubusercontent.com/ezzdigi/lowping/main/configs/codm/dns.json"
                 val dns = Core.ips(Core.fetch(url))
@@ -448,7 +533,7 @@ class MainActivity : AppCompatActivity() {
     private fun connectAccountWireGuard(appsJson: String) {
         Thread {
             try {
-                if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
+                if (!requestVpn()) { Core.emit("error", "مجوز اتصال داده نشد"); return@Thread }
                 stopAll()
                 val apps = detectInstalledGames()
                 if (apps.isEmpty()) { Core.emit("error", "هیچ بازی نصب‌شده‌ای شناسایی نشد؛ بازی را نصب یا به‌روزرسانی کن"); return@Thread }
@@ -471,7 +556,7 @@ class MainActivity : AppCompatActivity() {
     private fun connectAccountDns(appsJson: String) {
         Thread {
             try {
-                if (!requestVpn()) { Core.emit("error", "مجوز VPN داده نشد"); return@Thread }
+                if (!requestVpn()) { Core.emit("error", "مجوز اتصال داده نشد"); return@Thread }
                 stopAll()
                 val apps = try { val a=JSONArray(appsJson); List(a.length()) { a.getString(it) } } catch (_:Exception) { emptyList() }
                 val dns = Core.ips(Core.fetch("https://raw.githubusercontent.com/ezzdigi/lowping/main/account/dns.json"))
@@ -496,15 +581,17 @@ class MainActivity : AppCompatActivity() {
             function render(){
               const w=document.getElementById('lp-exclusive-home');if(!w)return;
               const info=document.getElementById('lp-sub-info');
-              const bd=document.getElementById('lp-exclusive-dns'),bc=document.getElementById('lp-exclusive-config');
+              const bd=document.getElementById('lp-exclusive-dns'),bc=document.getElementById('lp-exclusive-config'),bv=document.getElementById('lp-exclusive-v2ray');
               if(subState){
-                bd.style.opacity='1';bd.style.color='#fff';bd.textContent='DNS گیمینگ اختصاصی';
+                bd.style.opacity='1';bd.style.color='#fff';bd.textContent='DNS CODM';
                 bc.style.opacity='1';bc.style.color='#fff';bc.textContent='کانفیگ گیمینگ اختصاصی';
+                if(bv){bv.style.opacity='1';bv.textContent='سرور گیمینگ اختصاصی';}
                 info.style.color='#67e8f9';
                 info.textContent=subState.days<0?'اشتراک نامحدود':('اشتراک تا '+subState.expires+' · '+subState.days+' روز باقی‌مانده');
               }else{
-                bd.style.opacity='.5';bd.style.color='#777';bd.textContent='DNS گیمینگ اختصاصی · قفل';
+                bd.style.opacity='.5';bd.style.color='#777';bd.textContent='DNS CODM · قفل';
                 bc.style.opacity='.5';bc.style.color='#777';bc.textContent='کانفیگ گیمینگ اختصاصی · قفل';
+                if(bv){bv.style.opacity='.5';bv.textContent='سرور گیمینگ اختصاصی · قفل';}
                 info.style.color='#fbbf24';
                 info.textContent='این بخش فقط برای کاربران دارای اشتراک است. برای ورود روی «حساب من» بزن.';
               }
@@ -519,34 +606,36 @@ class MainActivity : AppCompatActivity() {
               const picker=sections.find(s=>s.innerText.includes('انتخاب اتصال'));
               if(!picker||document.getElementById('lp-exclusive-card'))return;
               const card=document.createElement('div');card.id='lp-exclusive-card';card.style.cssText='margin:10px 0;padding:12px;border:1px solid #7c3aed;background:linear-gradient(145deg,#160b25,#080511);border-radius:16px;box-shadow:0 0 14px #7c3aed22;width:100%;box-sizing:border-box';
-              card.innerHTML='<div style="font:900 16px Vazirmatn,sans-serif;color:#c4b5fd;text-align:center;margin:2px 0 6px">اختصاصی</div><div id="lp-sub-info" style="text-align:center;font:700 12px Vazirmatn,sans-serif;margin:0 0 10px"></div>';
+              card.innerHTML='<div style="font:900 16px Vazirmatn,sans-serif;color:#c4b5fd;text-align:center;margin:2px 0 6px">اختصاصی</div><div id="lp-sub-info" style="text-align:center;font:700 12px Vazirmatn,sans-serif;margin:0 0 10px"></div><div id="lp-admin-message" style="display:none;text-align:right;font:700 12px Vazirmatn,sans-serif;line-height:1.8;padding:10px;margin:8px 0;border:1px solid #f59e0b66;border-radius:10px;background:#78350f22;color:#fde68a"></div>';
               const wrap=document.createElement('div');wrap.id='lp-exclusive-home';wrap.style.cssText='display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0;width:100%';
-              wrap.innerHTML='<button id="lp-exclusive-dns" style="padding:12px 8px;border-radius:13px;border:1px solid #22d3ee;background:#141022;font:800 12px Vazirmatn,sans-serif"></button><button id="lp-exclusive-config" style="padding:12px 8px;border-radius:13px;border:1px solid #a855f7;background:#141022;font:800 12px Vazirmatn,sans-serif"></button>';
+              wrap.innerHTML='<button id="lp-exclusive-dns" style="padding:12px 8px;border-radius:13px;border:1px solid #22d3ee;background:#141022;font:800 12px Vazirmatn,sans-serif"></button><button id="lp-exclusive-config" style="padding:12px 8px;border-radius:13px;border:1px solid #a855f7;background:#141022;font:800 12px Vazirmatn,sans-serif"></button><button id="lp-exclusive-v2ray" style="padding:12px 8px;border-radius:13px;border:1px solid #f59e0b;background:#141022;color:#fff;font:800 12px Vazirmatn,sans-serif">سرور گیمینگ اختصاصی</button>';
               const refresh=document.createElement('button');refresh.id='lp-refresh-lists';refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';refresh.style.cssText='width:100%;margin:8px 0 0;padding:10px;background:#102334;color:#67e8f9;border:1px solid #0891b2;border-radius:10px;font:800 12px Vazirmatn,sans-serif';
               card.append(wrap,refresh);
               picker.parentNode.insertBefore(card,picker);
               const modal=document.createElement('div');modal.id='lp-exclusive-modal';modal.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:#05030fee;padding:16px;overflow:auto;color:white;font-family:Vazirmatn,sans-serif';
               modal.innerHTML='<div style="max-width:460px;margin:30px auto;background:#10091d;border:1px solid #22d3ee55;border-radius:20px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center"><b id="lp-exclusive-title" style="color:#67e8f9">اتصال اختصاصی</b><button id="lp-exclusive-close" style="background:#28143b;color:white;border:1px solid #a855f7;border-radius:10px;padding:8px">✕</button></div><div id="lp-exclusive-refresh-msg" style="margin:10px 0;color:#67e8f9">در حال دریافت...</div><label id="lp-exclusive-dns-label">DNS</label><select id="lp-exclusive-dns-select" style="width:100%;padding:12px;margin:6px 0;background:#090516;color:white;border:1px solid #0891b2;border-radius:10px"></select><label id="lp-exclusive-config-label">کانفیگ / سرور</label><select id="lp-exclusive-config-select" style="width:100%;padding:12px;margin:6px 0;background:#090516;color:white;border:1px solid #a855f7;border-radius:10px"></select><button id="lp-exclusive-connect" style="width:100%;padding:13px;margin:10px 0;background:linear-gradient(100deg,#6d28d9,#0891b2);color:white;border:0;border-radius:12px;font-weight:bold">اتصال</button><button id="lp-exclusive-disconnect" style="width:100%;padding:12px;background:#991b1b;color:white;border:0;border-radius:12px">قطع اتصال دستی</button></div>';
               document.body.append(modal);
-              let mode='dns',dnsItems=[],cfgItems=[];
+              let mode='dns',dnsItems=[],cfgItems=[],allCfgItems=[],adminMessage='';
               const dsel=modal.querySelector('#lp-exclusive-dns-select'),csel=modal.querySelector('#lp-exclusive-config-select'),status=modal.querySelector('#lp-exclusive-refresh-msg');
               function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
               function needLogin(){const f=document.getElementById('lowping-account-fab');if(f)f.click();}
               function open(m){
                 if(!subState){needLogin();return;}
                 mode=m;modal.style.display='block';
-                modal.querySelector('#lp-exclusive-title').textContent=m==='dns'?'DNS گیمینگ اختصاصی':'کانفیگ گیمینگ اختصاصی';
+                modal.querySelector('#lp-exclusive-title').textContent=m==='dns'?'DNS CODM':(m==='v2ray'?'سرور گیمینگ اختصاصی':'کانفیگ گیمینگ اختصاصی');
                 modal.querySelector('#lp-exclusive-dns-label').style.display=m==='dns'?'block':'none';dsel.style.display=m==='dns'?'block':'none';
-                modal.querySelector('#lp-exclusive-config-label').style.display=m==='config'?'block':'none';csel.style.display=m==='config'?'block':'none';
+                modal.querySelector('#lp-exclusive-config-label').style.display=m==='dns'?'none':'block';csel.style.display=m==='dns'?'none':'block';
                 load();
               }
               wrap.querySelector('#lp-exclusive-dns').onclick=()=>open('dns');
               wrap.querySelector('#lp-exclusive-config').onclick=()=>open('config');
+              wrap.querySelector('#lp-exclusive-v2ray').onclick=()=>open('v2ray');
               modal.querySelector('#lp-exclusive-close').onclick=()=>modal.style.display='none';
               modal.querySelector('#lp-exclusive-disconnect').onclick=()=>NLBridge.disconnect();
               refresh.onclick=()=>{
                 if(!subState){needLogin();return;}
                 refresh.textContent='⟳ در حال به‌روزرسانی...';
+                try{NLBridge.requestGamingDataRefresh();}catch(e){}
                 load().finally(()=>{refresh.textContent='⟳ به‌روزرسانی سرورها و DNS';});
               };
               async function load(){
@@ -555,14 +644,18 @@ class MainActivity : AppCompatActivity() {
                 try{
                   let raw={};
                   try{raw=JSON.parse(NLBridge.premiumData()||'{}')}catch(e){raw={}}
+                  adminMessage=String(raw.message||'').trim();
+                  const banner=document.getElementById('lp-admin-message');
+                  if(banner){banner.textContent=adminMessage;banner.style.display=adminMessage?'block':'none';}
                   if(raw.error){status.textContent=raw.error==='net'?'دریافت از سرور ناموفق بود؛ اینترنت را بررسی کن':'این بخش فقط برای کاربران دارای اشتراک است';return;}
                   let dn={},sv={};
                   try{dn=JSON.parse(raw.dnsJson||'{}')}catch(e){}
                   try{sv=JSON.parse(raw.serversJson||'{}')}catch(e){}
                   dnsItems=(dn.providers||dn.dns||[]).filter(x=>x&&x.name&&(x.dns||x.ips));
-                  const merged=[...(sv.configs||[]),...(sv.servers||[])].filter(x=>x&&x.enabled!==false);
+                  const merged=[...(sv.configs||[]),...(sv.servers||[]),...(sv.v2ray||[])].filter(x=>x&&x.enabled!==false);
                   const seen=new Set();
-                  cfgItems=merged.filter(x=>{const key=x.conf||x.sourceUrl||x.id||x.name;if(!key||seen.has(key))return false;seen.add(key);return !!(x.conf||x.sourceUrl)});
+                  allCfgItems=merged.filter(x=>{const key=x.conf||x.config||x.link||x.sourceUrl||x.url||x.id||x.name;if(!key||seen.has(key))return false;seen.add(key);return !!(x.conf||x.config||x.link||x.subscription||x.sourceUrl||x.url)});
+                  cfgItems=mode==='v2ray'?allCfgItems.filter(x=>{const proto=String(x.protocol||x.type||x.kind||'').toLowerCase();const val=String(x.conf||x.config||x.link||x.subscription||'');const src=String(x.sourceUrl||x.url||'');return /vless|vmess|trojan|shadowsocks|(^|[^a-z])ss([^a-z]|$)|v2ray|xray/.test(proto)||/^(vless|vmess|trojan|ss):\/\//i.test(val)||(/https?:/i.test(src)&&!/\.conf(?:$|[?#])/i.test(src));}):allCfgItems.slice();
                   dnsItems.forEach(x=>{const o=document.createElement('option');o.value=JSON.stringify(x.dns||x.ips||[]);o.textContent=x.name||x.id||'DNS';dsel.append(o)});
                   cfgItems.forEach((x,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=x.displayName||x.name||('سرور '+(i+1));csel.append(o)});
                   status.textContent=dnsItems.length+' DNS و '+cfgItems.length+' سرور/کانفیگ اختصاصی';
@@ -574,20 +667,23 @@ class MainActivity : AppCompatActivity() {
                 if(mode==='dns'){
                   const d=JSON.parse(dsel.value||'[]');
                   if(!d.length){status.textContent='DNS معتبر انتخاب نشده';return;}
-                  NLBridge.connect(JSON.stringify({name:'DNS گیمینگ اختصاصی',kind:'dns',premium:true,dns:{name:'DNS گیمینگ اختصاصی',dns:d},selectedDns:d,games:[]}));
+                  NLBridge.connect(JSON.stringify({name:'DNS CODM',kind:'dns',premium:true,dns:{name:'DNS CODM',dns:d},selectedDns:d,games:[]}));
                   status.textContent='درخواست اتصال DNS ارسال شد';
                 }else{
                   const x=cfgItems[Number(csel.value)];
                   if(!x){status.textContent='کانفیگ معتبر انتخاب نشده';return;}
                   const protocol=String(x.protocol||x.type||x.kind||'').toLowerCase();
-                  const value=String(x.conf||x.link||x.url||x.sourceUrl||'').trim();
-                  const isWireGuard=protocol==='wg'||protocol==='wireguard'||protocol==='amneziawg'||protocol==='amnezia-wg'||/^\s*\[Interface\]/i.test(value);
-                  if(!value){status.textContent='محتوای کانفیگ خالی است';return;}
-                  NLBridge.connect(JSON.stringify({name:x.displayName||x.name||'کانفیگ گیمینگ اختصاصی',kind:'custom',premium:true,item:{name:x.displayName||x.name||'کانفیگ اختصاصی',type:isWireGuard?'wg':'v2ray',value:value},games:[]}));
-                  status.textContent='درخواست اتصال کانفیگ ارسال شد';
+                  const source=String(x.sourceUrl||x.url||'');
+                  const payload=String(x.conf||x.config||x.link||x.subscription||'');
+                  const isWireGuard=/^\s*\[Interface\]/i.test(payload)||protocol==='wg'||protocol.includes('wireguard')||(!payload&&/\.conf(?:$|[?#])/i.test(source));
+                  const isV2ray=mode==='v2ray'||/vless|vmess|trojan|shadowsocks|v2ray|xray/.test(protocol)||/^(vless|vmess|trojan|ss):\/\//i.test(payload);
+                  const kind=isWireGuard?'wireguard':(isV2ray?'v2ray':'server');
+                  NLBridge.connect(JSON.stringify({name:x.displayName||x.name||(mode==='v2ray'?'سرور گیمینگ اختصاصی':'کانفیگ گیمینگ اختصاصی'),kind:kind,premium:true,conf:payload,sourceUrl:source,games:[]}));
+                  status.textContent=mode==='v2ray'?'درخواست اتصال سرور گیمینگ ارسال شد':'درخواست اتصال کانفیگ ارسال شد';
                 }
               };
               render();
+              if(subState)load();
             }
             setup();
           })();
@@ -645,7 +741,7 @@ class MainActivity : AppCompatActivity() {
             if (!this@MainActivity.isSubscribed()) return JSONObject().put("error", "locked").toString()
             val e = this@MainActivity.reloadPremium()
             if (e.isNotEmpty()) return JSONObject().put("error", e).toString()
-            return JSONObject().put("serversJson", premServers).put("dnsJson", premDns).toString()
+            return JSONObject().put("serversJson", premServers).put("dnsJson", premDns).put("message", premMessage).toString()
         }
 
         @JavascriptInterface
