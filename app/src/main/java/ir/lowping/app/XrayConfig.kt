@@ -76,6 +76,7 @@ object XrayConfig {
                     .put("serverName", sni).put("fingerprint", fp.ifEmpty { "chrome" })
                     .put("publicKey", q("pbk")).put("shortId", q("sid")).put("spiderX", q("spx")))
             }
+            // "none" intentionally leaves stream security unset (plain TCP/transport).
         }
         return s
     }
@@ -88,15 +89,15 @@ object XrayConfig {
         if (port !in 1..65535) throw IllegalArgumentException("VLESS server port is invalid")
 
         // Some admin panels serialize TLS/Reality into separate legacy fields.
-        // Prefer the canonical VLESS "security" parameter, then safely infer
-        // Reality only when its public key is actually present.
+        // Prefer canonical security; infer Reality only when its public key exists.
         val realityKey = q("pbk").ifEmpty { q("publicKey") }.ifEmpty { q("public_key") }
         val tlsFlag = q("tls").lowercase()
         val security = q("security").lowercase().let { configured ->
             when {
-                configured == "reality" || configured == "tls" -> configured
+                configured == "reality" || configured == "tls" || configured == "none" -> configured
                 realityKey.isNotEmpty() -> "reality"
                 tlsFlag in setOf("1", "true", "yes", "tls", "on") -> "tls"
+                configured.isEmpty() -> "none"
                 else -> configured
             }
         }
@@ -118,11 +119,10 @@ object XrayConfig {
             q,
             host
         )
-        // Never invent encryption for a public VLESS endpoint. A Reality key
-        // is sufficient to infer Reality; otherwise the panel must supply TLS.
-        if (security != "tls" && security != "reality" &&
-            !isPrivateAddress(host)) {
-            throw IllegalArgumentException("VLESS public server is missing TLS/REALITY settings")
+        // Public VLESS may use plaintext security=none; never silently convert
+        // an unknown security mode into TLS or Reality.
+        if (security !in setOf("tls", "reality", "none") && !isPrivateAddress(host)) {
+            throw IllegalArgumentException("VLESS public server has an unsupported security mode")
         }
         if (security == "reality" && realityKey.isEmpty()) {
             throw IllegalArgumentException("VLESS REALITY public key (pbk) is missing")
