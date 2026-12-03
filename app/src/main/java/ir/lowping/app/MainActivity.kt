@@ -48,8 +48,19 @@ class MainActivity : AppCompatActivity() {
     private fun todayTehran(now: Long = System.currentTimeMillis()): java.time.LocalDate =
         java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
 
-    private fun deviceId(): String =
-        android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unknown"
+    /**
+     * Stable installation identity shared by Debug and Release builds.
+     * Stored in app preferences and included in Android Auto Backup so it can
+     * survive reinstall/restore on the same device. Do not derive this from
+     * ANDROID_ID: Android scopes that value to the app signing key.
+     */
+    private fun deviceId(): String {
+        val existing = prefs.getString("stable_device_id", null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = java.util.UUID.randomUUID().toString()
+        prefs.edit().putString("stable_device_id", created).apply()
+        return created
+    }
 
     /** درخواست به API سرور؛ در خطای شبکه Exception می‌دهد */
     private fun api(path: String, body: JSONObject): Pair<Int, JSONObject?> {
