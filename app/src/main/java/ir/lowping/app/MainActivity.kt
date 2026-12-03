@@ -379,6 +379,15 @@ class MainActivity : AppCompatActivity() {
             .toList()
         if (parsed.isEmpty()) return null
 
+        // A dedicated V2Ray entry usually contains one known config. Avoid the
+        // TCP probe + outbound-delay preflight for a single endpoint: both add
+        // startup latency and can falsely reject plain-TCP VLESS nodes. Resolve
+        // its hostname and let the real Xray service perform the connection.
+        if (parsed.size == 1) {
+            val only = parsed.first()
+            return if (try { XrayConfig.resolve(only) } catch (_: Throwable) { false }) only else null
+        }
+
         // Scan in bounded batches. Never submit the entire subscription at once.
         val batchSize = 50
         val workers = 8
