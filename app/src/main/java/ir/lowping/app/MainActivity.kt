@@ -406,7 +406,8 @@ class MainActivity : AppCompatActivity() {
                 // TCP is only a filter. Confirm candidate configs with the Xray core.
                 // Try several candidates in this batch; if none works, continue to
                 // the next 50 rather than failing the whole subscription.
-                val shortlist = alive.sortedBy { it.second }.take(6)
+                val orderedAlive = alive.sortedBy { it.second }
+                val shortlist = orderedAlive.take(6)
                 for ((proxy, _) in shortlist) {
                     val valid = try {
                         if (!XrayConfig.resolve(proxy)) false
@@ -417,6 +418,17 @@ class MainActivity : AppCompatActivity() {
                         }
                     } catch (_: Throwable) { false }
                     if (valid) return proxy
+                }
+
+                // A failed preflight URL check must not discard a TCP-reachable
+                // VLESS/Reality node: some Reality nodes reject the probe URL or
+                // the embedded delay checker even though the proxy endpoint is up.
+                // Fall back to the fastest reachable endpoint and let the real
+                // VPN service report an actual Xray startup/handshake failure.
+                for ((proxy, _) in orderedAlive) {
+                    if (try { XrayConfig.resolve(proxy) } catch (_: Throwable) { false }) {
+                        return proxy
+                    }
                 }
             } finally {
                 pool.shutdownNow()
