@@ -41,11 +41,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/*.apk LOWPiNG.apk
+          # Ensure the release tag exists and points to this exact build commit.
           gh release delete latest --yes --cleanup-tag || true
+          git tag -f latest "${{ github.sha }}"
+          git push --force origin refs/tags/latest
           gh release create latest LOWPiNG.apk \
             --title "LOWPiNG latest" \
             --notes "Build #${{ github.run_number }}" \
-            --target "${{ github.sha }}"
+            --verify-tag
 
       # اگر سهمیه‌ی Artifact خالی بود، بیلد fail نشود
       - uses: actions/upload-artifact@v4
