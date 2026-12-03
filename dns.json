@@ -1,8 +1,8 @@
 {
   "providers": [
     {
-      "id": "DNS-CODM-FAST-2",
-      "name": "DNS-CODM-2",
+      "id": "DNS-CODM-FAST-1",
+      "name": "DNS-CODM-1",
       "dns": [
         "10.202.10.11",
         "10.202.10.10"
