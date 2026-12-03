@@ -1,36 +1,53 @@
 {
   "providers": [
     {
+      "id": "dns-codm-1",
+      "name": "DNS-CODM-1",
+      "dns": ["212.114.40.11"]
+    },
+    {
+      "id": "dns-codm-2",
+      "name": "DNS-CODM-2",
+      "dns": ["212.114.40.11"]
+    },
+    {
+      "id": "dns-codm-3",
+      "name": "DNS-CODM-3",
+      "dns": ["81.169.163.106"]
+    },
+    {
+      "id": "dns-codm-4",
+      "name": "DNS-CODM-4",
+      "dns": ["212.24.128.11"]
+    },
+    {
+      "id": "dns-codm-5",
+      "name": "DNS-CODM-5",
+      "dns": ["212.24.128.11"]
+    },
+    {
       "id": "dns-codm-6",
       "name": "DNS-CODM-6",
-      "dns": [
-        "193.255.144.10"
-      ]
+      "dns": ["193.255.144.10"]
     },
     {
       "id": "dns-codm-7",
       "name": "DNS-CODM7",
-      "dns": [
-        "193.255.144.11"
-      ]
+      "dns": ["193.255.144.11"]
     },
     {
       "id": "dns-codm-8",
       "name": "DNS-CODM-8",
-      "dns": [
-        "10.202.10.221"
-      ]
+      "dns": ["10.202.10.221"]
     },
     {
       "id": "dns-codm-9",
       "name": "DNS-CODM-9",
-      "dns": [
-        "10.10.34.20"
-      ]
+      "dns": ["10.10.34.20"]
     }
   ],
   "defaultProvider": "dns-codm-6",
-  "version": 3,
+  "version": 4,
   "updated": "2026-12-03",
   "note": "DNS list is maintained in the repository root and loaded dynamically by LOWPING."
 }
