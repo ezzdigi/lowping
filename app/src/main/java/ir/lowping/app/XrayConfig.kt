@@ -143,13 +143,13 @@ object XrayConfig {
 
     private fun isPrivateAddress(host: String): Boolean {
         val h = host.lowercase()
+        val octets = h.split(".")
+        val first = octets.getOrNull(0)
+        val second = octets.getOrNull(1)?.toIntOrNull()
         return h == "localhost" || h.endsWith(".localhost") ||
-            h.startsWith("10.") || h.startsWith("192.168.") ||
-            h.startsWith("172.16.") || h.startsWith("172.17.") ||
-            h.startsWith("172.18.") || h.startsWith("172.19.") ||
-            h.startsWith("172.2") && h.substringAfter("172.").substringBefore(".").toIntOrNull() in 20..29 ||
-            h.startsWith("172.30.") || h.startsWith("172.31.") ||
-            h.startsWith("127.") || h.startsWith("::1") || h.startsWith("fc") || h.startsWith("fd")
+            first == "10" || first == "192" && second == 168 ||
+            first == "172" && second in 16..31 ||
+            first == "127" || h == "::1" || h.startsWith("fc") || h.startsWith("fd")
     }
 
     private fun vmess(l: String): Proxy {
