@@ -81,14 +81,75 @@ object XrayConfig {
     }
 
     private fun vless(l: String): Proxy {
-        val u = Uri.parse(l); val q = { k: String -> u.getQueryParameter(k) ?: "" }
-        val host = u.host!!; val port = u.port
-        val user = JSONObject().put("id", u.userInfo).put("encryption", q("encryption").ifEmpty { "none" })
+        val u = Uri.parse(l)
+        val q = { k: String -> u.getQueryParameter(k) ?: "" }
+        val host = u.host ?: throw IllegalArgumentException("VLESS server host is missing")
+        val port = u.port
+        if (port !in 1..65535) throw IllegalArgumentException("VLESS server port is invalid")
+
+        // Some admin panels serialize TLS/Reality into separate legacy fields.
+        // Prefer the canonical VLESS "security" parameter, then safely infer
+        // Reality only when its public key is actually present.
+        val realityKey = q("pbk").ifEmpty { q("publicKey") }.ifEmpty { q("public_key") }
+        val tlsFlag = q("tls").lowercase()
+        val security = q("security").lowercase().let { configured ->
+            when {
+                configured == "reality" || configured == "tls" -> configured
+                realityKey.isNotEmpty() -> "reality"
+                tlsFlag in setOf("1", "true", "yes", "tls", "on") -> "tls"
+                else -> configured
+            }
+        }
+        val sni = q("sni").ifEmpty { q("serverName") }.ifEmpty { q("servername") }
+            .ifEmpty { q("peer") }
+        val fp = q("fp").ifEmpty { q("fingerprint") }
+        val user = JSONObject().put("id", u.userInfo ?: throw IllegalArgumentException("VLESS UUID is missing"))
+            .put("encryption", q("encryption").ifEmpty { "none" })
         if (q("flow").isNotEmpty()) user.put("flow", q("flow"))
-        val out = JSONObject().put("protocol", "vless")
-            .put("settings", JSONObject().put("vnext", JSONArray().put(JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user)))))
-            .put("streamSettings", stream(q("type"), q("security"), q("host"), q("path"), q("sni").ifEmpty { q("peer") }, q("fp"), q("alpn"), q, host))
-        return Proxy(u.fragment ?: host, host, port, out)
+
+        val stream = stream(
+            q("type").ifEmpty { q("network") },
+            security,
+            q("host").ifEmpty { q("hostHeader") },
+            q("path"),
+            sni,
+            fp,
+            q("alpn"),
+            q,
+            host
+        )
+        // Never invent encryption for a public VLESS endpoint. A Reality key
+        // is sufficient to infer Reality; otherwise the panel must supply TLS.
+        if (security != "tls" && security != "reality" &&
+            !isPrivateAddress(host)) {
+            throw IllegalArgumentException("VLESS public server is missing TLS/REALITY settings")
+        }
+        if (security == "reality" && realityKey.isEmpty()) {
+            throw IllegalArgumentException("VLESS REALITY public key (pbk) is missing")
+        }
+        if (security == "reality") {
+            val reality = stream.optJSONObject("realitySettings") ?: JSONObject()
+            reality.put("publicKey", realityKey)
+            if (sni.isNotEmpty()) reality.put("serverName", sni)
+            stream.put("realitySettings", reality)
+        }
+        return Proxy(u.fragment ?: host, host, port,
+            JSONObject().put("protocol", "vless")
+                .put("settings", JSONObject().put("vnext", JSONArray().put(
+                    JSONObject().put("address", host).put("port", port)
+                        .put("users", JSONArray().put(user)))))
+                .put("streamSettings", stream))
+    }
+
+    private fun isPrivateAddress(host: String): Boolean {
+        val h = host.lowercase()
+        return h == "localhost" || h.endsWith(".localhost") ||
+            h.startsWith("10.") || h.startsWith("192.168.") ||
+            h.startsWith("172.16.") || h.startsWith("172.17.") ||
+            h.startsWith("172.18.") || h.startsWith("172.19.") ||
+            h.startsWith("172.2") && h.substringAfter("172.").substringBefore(".").toIntOrNull() in 20..29 ||
+            h.startsWith("172.30.") || h.startsWith("172.31.") ||
+            h.startsWith("127.") || h.startsWith("::1") || h.startsWith("fc") || h.startsWith("fd")
     }
 
     private fun vmess(l: String): Proxy {
