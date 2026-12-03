@@ -148,7 +148,7 @@ object XrayConfig {
         val second = octets.getOrNull(1)?.toIntOrNull()
         return h == "localhost" || h.endsWith(".localhost") ||
             first == "10" || first == "192" && second == 168 ||
-            first == "172" && second in 16..31 ||
+            first == "172" && second != null && second in 16..31 ||
             first == "127" || h == "::1" || h.startsWith("fc") || h.startsWith("fd")
     }
 
